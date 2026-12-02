@@ -1,6 +1,6 @@
 # Working in this repository
 
-Several projects live here: `rune/`, `tiny-dungeon/`, `vlan-tool-rs/`, `fartvakt/`, `xteink-epub/`, `lyktbararen/`, and the asset library in
+Several projects live here: `rune/`, `tiny-dungeon/`, `vlan-tool-rs/`, `fartvakt/`, `xteink-epub/`, and the asset library in
 `assets/`.
 
 Ferrite (the Rust web browser on CEF/Chromium, formerly `browser/`, plus its Android app) moved to
@@ -15,6 +15,9 @@ https://github.com/felixarvid2/Krabba-passet.
 
 Ashfall (the TypeScript/Three.js action RPG) moved to https://github.com/felixarvid2/Ashfall.
 `assets/ashfall-ai/` stays here as its asset library.
+
+Lyktbäraren (the isometric lantern game, formerly `lyktbararen/`) moved to
+https://github.com/felixarvid2/Html-spel, together with the skills for single-file HTML games.
 
 FamilyChat moved to https://github.com/felixarvid2/swahn-chatt and is now called Swahn Chat.
 
