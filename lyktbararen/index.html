@@ -1,0 +1,2132 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lyktbäraren</title>
+<style>
+  :root {
+    --deep: #06171d;
+    --teal: #164650;
+    --amber: #ffb45a;
+    --amber-hot: #ffd590;
+    --cyan: #6ff5d6;
+    --text: #e6f2ee;
+    --muted: #9bbcb8;
+    --panel: rgba(6, 24, 30, 0.72);
+    --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); color: var(--text); font-family: var(--serif); }
+  body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud-title { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); }
+  #hud-title .game { font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--amber); text-shadow: 0 0 12px rgba(255, 170, 80, 0.55); }
+  #level-name { font-size: 18px; margin-top: 4px; color: var(--text); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+  #hud-runes { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 999px; background: var(--panel); border: 1px solid rgba(111, 245, 214, 0.18); }
+  #rune-icons { display: flex; gap: 6px; }
+  .rune-icon { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; border: 1px solid rgba(155, 188, 184, 0.35); color: rgba(155, 188, 184, 0.55); font-size: 14px; transition: all 0.5s; }
+  .rune-icon.lit { border-color: var(--amber); color: var(--amber-hot); background: rgba(255, 160, 60, 0.18); box-shadow: 0 0 12px rgba(255, 170, 80, 0.6); }
+  #rune-count { font-size: 16px; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+  #hint { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 13px; color: var(--muted); background: rgba(6, 24, 30, 0.5); padding: 6px 14px; border-radius: 999px; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
+  #hint b { color: var(--text); font-weight: normal; }
+  #hud-buttons { position: absolute; right: max(16px, env(safe-area-inset-right)); top: calc(max(14px, env(safe-area-inset-top)) + 52px); display: flex; gap: 8px; pointer-events: auto; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(111, 245, 214, 0.25); background: var(--panel); color: var(--text); font-size: 18px; cursor: pointer; font-family: var(--serif); }
+  .icon-btn:hover { border-color: var(--cyan); }
+
+  #prompt { position: fixed; left: 0; top: 0; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--panel); border: 1px solid rgba(255, 180, 90, 0.55); color: var(--amber-hot); font-size: 14px; cursor: pointer; box-shadow: 0 0 18px rgba(255, 160, 60, 0.25); animation: bob 1.6s ease-in-out infinite; min-height: 44px; }
+  #prompt .key { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 180, 90, 0.18); border: 1px solid var(--amber); font-size: 13px; }
+  @keyframes bob { 50% { margin-top: -5px; } }
+
+  #toast { position: fixed; left: 50%; top: 18%; transform: translate(-50%, -10px); text-align: center; font-size: 22px; color: var(--text); text-shadow: 0 0 18px rgba(111, 245, 214, 0.55), 0 2px 8px #000; opacity: 0; transition: opacity 0.6s, transform 0.6s; pointer-events: none; max-width: min(92vw, 640px); line-height: 1.35; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast small { display: block; font-size: 15px; color: var(--muted); margin-top: 6px; }
+
+  /* ---------- Screens ---------- */
+  .screen { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 60%, rgba(6, 23, 29, 0.35), rgba(4, 14, 18, 0.88)); z-index: 10; padding: 16px; }
+  .card { text-align: center; max-width: 520px; }
+  .card h1 { font-size: clamp(40px, 9vw, 72px); margin: 0; font-weight: normal; letter-spacing: 0.06em; color: var(--amber-hot); text-shadow: 0 0 28px rgba(255, 160, 60, 0.6), 0 0 2px #000; }
+  .card h2 { font-size: clamp(28px, 6vw, 42px); margin: 0 0 8px; font-weight: normal; color: var(--amber-hot); text-shadow: 0 0 22px rgba(255, 160, 60, 0.5); }
+  .card p { color: var(--muted); font-size: 17px; line-height: 1.55; margin: 14px auto 26px; }
+  .card .sub { letter-spacing: 0.3em; text-transform: uppercase; font-size: 12px; color: var(--cyan); opacity: 0.85; }
+  .btn { font-family: var(--serif); font-size: 18px; padding: 12px 34px; min-height: 48px; border-radius: 999px; border: 1px solid var(--amber); background: linear-gradient(180deg, rgba(255, 180, 90, 0.25), rgba(255, 140, 50, 0.08)); color: var(--amber-hot); cursor: pointer; letter-spacing: 0.06em; box-shadow: 0 0 24px rgba(255, 160, 60, 0.25); margin: 6px; }
+  .btn:hover { background: linear-gradient(180deg, rgba(255, 180, 90, 0.4), rgba(255, 140, 50, 0.15)); }
+  .btn.secondary { border-color: rgba(111, 245, 214, 0.45); color: var(--cyan); background: rgba(111, 245, 214, 0.06); box-shadow: none; }
+  .controls { margin-top: 26px; font-size: 13px; color: var(--muted); line-height: 1.8; }
+  .controls kbd { font-family: var(--serif); border: 1px solid rgba(155, 188, 184, 0.4); border-radius: 5px; padding: 1px 6px; color: var(--text); }
+  .stats { color: var(--text); font-size: 16px; margin: 10px 0 24px; }
+
+  #fade { position: fixed; inset: 0; background: #bff7ea; opacity: 0; pointer-events: none; transition: opacity 0.9s; z-index: 9; }
+  #fade.on { opacity: 1; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 16px; z-index: 20; background: var(--deep); text-align: center; padding: 20px; }
+
+  @media (max-width: 600px) {
+    #level-name { font-size: 15px; }
+    #toast { font-size: 18px; top: 16%; }
+    #hint { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud" class="hidden">
+  <div id="hud-title"><div class="game">Lyktbäraren</div><div id="level-name"></div></div>
+  <div id="hud-runes" aria-label="Tända runpelare"><div id="rune-icons"></div><div id="rune-count">0/3</div></div>
+  <div id="hud-buttons">
+    <button class="icon-btn" id="btn-restart" title="Börja om banan (R)" aria-label="Börja om banan">↺</button>
+    <button class="icon-btn" id="btn-mute" title="Ljud av/på (M)" aria-label="Ljud av eller på">♪</button>
+  </div>
+  <div id="hint"></div>
+</div>
+<div id="prompt" class="hidden"><span class="key" id="prompt-key">E</span><span id="prompt-text">Tänd</span></div>
+<div id="toast"></div>
+
+<div id="screen-start" class="screen hidden">
+  <div class="card">
+    <div class="sub">Ett ljus bland ruinerna</div>
+    <h1>Lyktbäraren</h1>
+    <p>De svävande ruinerna har slocknat. Bär din lykta över broarna, tänd de uråldriga runpelarna och väck portalen som leder vidare.</p>
+    <button class="btn" id="btn-start">Börja</button>
+    <button class="btn secondary hidden" id="btn-continue">Fortsätt</button>
+    <div class="controls">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / pilar: gå &nbsp;·&nbsp; klick: gå hit<br>
+      <kbd>E</kbd> / <kbd>Space</kbd>: tänd pelare, skjut block &nbsp;·&nbsp; <kbd>R</kbd>: börja om &nbsp;·&nbsp; <kbd>M</kbd>: ljud
+    </div>
+  </div>
+</div>
+
+<div id="screen-win" class="screen hidden">
+  <div class="card">
+    <div class="sub" id="win-sub">Bana klarad</div>
+    <h2 id="win-title">Portalen bär dig vidare</h2>
+    <div class="stats" id="win-stats"></div>
+    <button class="btn" id="btn-next">Nästa bana</button>
+  </div>
+</div>
+
+<div id="fade"></div>
+<div id="loading">Laddar Lyktbäraren…</div>
+
+<script>
+  // Visas om Three.js inte kan laddas (t.ex. utan internet).
+  setTimeout(function () {
+    if (!window.__lyktBooted) {
+      document.getElementById('loading').textContent =
+        'Kunde inte ladda Three.js från nätet. Kontrollera internetanslutningen och ladda om sidan.';
+    }
+  }, 12000);
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* =====================================================================
+   CONFIG
+   ===================================================================== */
+// Kartsymboler:
+//  .  tomrum          #  sten            ,  mossig sten     =  bro
+//  h  dold bro (reser sig när alla tryckplattor är nedtryckta)
+//  w  vattenpöl (rinner ut i vattenfall mot kanten)
+//  R  runpelare       T  ruinkolonn      P  tryckplatta     B  stenblock
+//  O  portal          S  start
+const CONFIG = {
+  player: { speed: 2.7, radius: 0.26, interactRange: 1.4 },
+  camera: { viewSize: 11, distance: 40, follow: 4.5 },
+  lantern: { color: 0xffa24a, intensity: 9, distance: 7.5 },
+  fog: { color: 0x1b4650, density: 0.0115 },
+  bloom: { strength: 0.8, radius: 0.55, threshold: 0.6 },
+  palette: {
+    stone: 0x7d8c88, moss: 0x8aa83a, rock: 0x6e5a4c, plant: 0x2fe8c0,
+    amber: 0xffa548, cyan: 0x6ff5d6,
+  },
+  dtMax: 1 / 20,
+  saveKey: 'lyktbararen.level',
+  levels: [
+    {
+      name: 'Mossbron',
+      hint: 'Tänd de tre runpelarna med lyktan',
+      sub: 'Gå fram till en pelare och tryck E, eller klicka på den.',
+      map: [
+        '....................',
+        '..#####......####...',
+        '..#R,,#.....##,R#...',
+        '..#,ww#.....#,,T#...',
+        '..#,,ww.....##,##...',
+        '..##,##.......=.....',
+        '....=...##O##.=.....',
+        '....====#,,,#==.....',
+        '........#S,,#.......',
+        '........#T,,w.......',
+        '........##,##.......',
+        '..........=.........',
+        '..........=.........',
+        '.........#,#........',
+        '.........#R#........',
+        '.........##w........',
+        '....................',
+      ],
+      moving: [],
+    },
+    {
+      name: 'Den sovande bron',
+      hint: 'En tryckplatta väcker bron',
+      sub: 'Men bara så länge något tungt vilar på den. Skjut stenblocket.',
+      map: [
+        '......................',
+        '..#####........#####..',
+        '..#R,,#........#,,R#..',
+        '..#,ww#........#,,,#..',
+        '..##,ww........##,##..',
+        '....=............=....',
+        '....=...######...=....',
+        '....====#,,,,#====....',
+        '........#SB,,#....#O#.',
+        '........#,,,,#...#,,,.',
+        '........#T,P,#hhh#,R#.',
+        '........##,###...##,w.',
+        '..........w...........',
+        '......................',
+      ],
+      moving: [],
+    },
+    {
+      name: 'Den svävande stenen',
+      hint: 'Den svävande stenen bär dig över avgrunden',
+      sub: 'Vänta på den vid kanten och kliv på.',
+      map: [
+        '..........................',
+        '..####...............####.',
+        '..#R,#...............#,R#.',
+        '..#,,##.............##,,#.',
+        '..##,,#.............#,,##.',
+        '...#,,#....#,O,#....#,,w..',
+        '...#S,#....#,,,#....#,,#..',
+        '...#,,#......h......#,,#..',
+        '...##,#......h......#,T#..',
+        '....#,#########.....#,,#..',
+        '....#,,,B,,,,,#.....#,,#..',
+        '....#,,,,,,,P,#.....###...',
+        '....#,T,,,,,,R#...........',
+        '....#####w####............',
+        '..........................',
+      ],
+      moving: [{ a: [15, 10], b: [19, 10], speed: 1.25, wait: 1.3 }],
+    },
+  ],
+};
+
+/* =====================================================================
+   AUDIO  –  allt syntetiseras i realtid med Web Audio API
+   ===================================================================== */
+const AUDIO = (() => {
+  let ctx = null, master, bus, revSend, noiseBuf, waterGain, muted = false;
+  const PENTA = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+
+  function impulse(seconds, decay) {
+    const len = Math.floor(ctx.sampleRate * seconds);
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+    return buf;
+  }
+
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : 0.85;
+    master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.ratio.value = 3.5;
+    comp.connect(master);
+    bus = comp;
+    const reverb = ctx.createConvolver();
+    reverb.buffer = impulse(3.4, 2.6);
+    const revOut = ctx.createGain(); revOut.gain.value = 0.6;
+    reverb.connect(revOut); revOut.connect(comp);
+    revSend = ctx.createGain(); revSend.connect(reverb);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    startAmbient();
+  }
+
+  function env(g, t0, peak, attack, release) {
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + release);
+  }
+
+  function tone({ f, type = 'sine', t = 0, a = 0.01, r = 0.5, g = 0.2, send = 0.3, to = null, detune = 0 }) {
+    if (!ctx) return;
+    const t0 = ctx.currentTime + t;
+    const o = ctx.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f, t0);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + a + r);
+    o.detune.value = detune;
+    const gn = ctx.createGain(); env(gn, t0, g, a, r);
+    o.connect(gn); gn.connect(bus);
+    if (send) { const s = ctx.createGain(); s.gain.value = send; gn.connect(s); s.connect(revSend); }
+    o.start(t0); o.stop(t0 + a + r + 0.05);
+  }
+
+  function noise({ t = 0, dur = 0.1, type = 'bandpass', f = 1000, fTo = null, q = 1, g = 0.2, a = 0.005, send = 0.1 }) {
+    if (!ctx) return;
+    const t0 = ctx.currentTime + t;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q;
+    fl.frequency.setValueAtTime(f, t0);
+    if (fTo) fl.frequency.exponentialRampToValueAtTime(fTo, t0 + dur);
+    const gn = ctx.createGain(); env(gn, t0, g, a, dur);
+    src.connect(fl); fl.connect(gn); gn.connect(bus);
+    if (send) { const s = ctx.createGain(); s.gain.value = send; gn.connect(s); s.connect(revSend); }
+    src.start(t0, Math.random() * 1.5); src.stop(t0 + a + dur + 0.05);
+  }
+
+  function startAmbient() {
+    const amb = ctx.createGain(); amb.gain.value = 0;
+    amb.gain.linearRampToValueAtTime(1, ctx.currentTime + 5);
+    amb.connect(bus);
+    // Mjuk puls: dova toner vars volym andas långsamt
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; lp.connect(amb);
+    const pulse = ctx.createGain(); pulse.gain.value = 0.06; pulse.connect(lp);
+    [[55, 'sine', 1], [82.41, 'triangle', 0.35], [110.2, 'sine', 0.22], [164.8, 'sine', 0.08]].forEach(([f, type, v]) => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = (Math.random() - 0.5) * 8;
+      const gg = ctx.createGain(); gg.gain.value = v; o.connect(gg); gg.connect(pulse); o.start();
+    });
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.12;
+    const lg = ctx.createGain(); lg.gain.value = 0.035; lfo.connect(lg); lg.connect(pulse.gain); lfo.start();
+    // Vind
+    const wind = ctx.createBufferSource(); wind.buffer = noiseBuf; wind.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 480; bp.Q.value = 0.7;
+    const wg = ctx.createGain(); wg.gain.value = 0.03;
+    wind.connect(bp); bp.connect(wg); wg.connect(amb); wind.start();
+    const lfo2 = ctx.createOscillator(); lfo2.frequency.value = 0.045;
+    const l2g = ctx.createGain(); l2g.gain.value = 260; lfo2.connect(l2g); l2g.connect(bp.frequency); lfo2.start();
+    // Vattenfallsbrus, styrs av avståndet till närmaste vattenfall
+    const water = ctx.createBufferSource(); water.buffer = noiseBuf; water.loop = true; water.playbackRate.value = 0.7;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+    const wlp = ctx.createBiquadFilter(); wlp.type = 'lowpass'; wlp.frequency.value = 4200;
+    waterGain = ctx.createGain(); waterGain.gain.value = 0;
+    water.connect(hp); hp.connect(wlp); wlp.connect(waterGain); waterGain.connect(amb); water.start();
+    // Glesa klockklanger
+    const chime = () => {
+      if (!muted) {
+        const f = PENTA[Math.floor(Math.random() * PENTA.length)] * (Math.random() < 0.3 ? 0.5 : 1);
+        tone({ f, a: 0.02, r: 2.6, g: 0.018, send: 0.9 });
+        tone({ f: f * 2.01, a: 0.02, r: 1.6, g: 0.006, send: 0.9 });
+      }
+      setTimeout(chime, 4000 + Math.random() * 7000);
+    };
+    setTimeout(chime, 3000);
+  }
+
+  return {
+    init,
+    get muted() { return muted; },
+    toggleMute() {
+      muted = !muted;
+      if (master) master.gain.setTargetAtTime(muted ? 0 : 0.85, ctx.currentTime, 0.05);
+      return muted;
+    },
+    water(v) { if (waterGain) waterGain.gain.setTargetAtTime(v * 0.07, ctx.currentTime, 0.4); },
+    step(onWater) {
+      if (onWater) {
+        noise({ dur: 0.12, f: 2400 + Math.random() * 800, q: 0.8, g: 0.09, send: 0.15 });
+        noise({ t: 0.03, dur: 0.08, f: 3600, q: 2, g: 0.04 });
+      } else {
+        noise({ dur: 0.06, f: 900 + Math.random() * 600, q: 1.3, g: 0.11, send: 0.08 });
+        tone({ f: 95 + Math.random() * 20, r: 0.06, g: 0.05, send: 0 });
+      }
+    },
+    ignite(i) {
+      noise({ dur: 0.6, type: 'lowpass', f: 250, fTo: 3800, q: 0.7, g: 0.14, a: 0.05, send: 0.3 });
+      const chords = [[220, 329.63, 493.88, 523.25], [196, 293.66, 440, 587.33], [261.63, 392, 493.88, 659.25]];
+      chords[i % 3].forEach((f, k) => {
+        tone({ f, type: 'triangle', t: 0.15 + k * 0.07, a: 0.04, r: 2.8, g: 0.05, send: 0.7 });
+        tone({ f: f * 2, t: 0.15 + k * 0.07, a: 0.02, r: 1.8, g: 0.02, send: 0.8, detune: 6 });
+      });
+    },
+    portal() {
+      tone({ f: 55, a: 0.3, r: 3.5, g: 0.2, to: 110, send: 0.4 });
+      tone({ f: 110, type: 'triangle', a: 1.2, r: 2.5, g: 0.06, to: 440, send: 0.6 });
+      [440, 554.37, 659.25, 880, 1108.7, 1318.5].forEach((f, k) => tone({ f, t: 0.6 + k * 0.12, a: 0.02, r: 2.2, g: 0.035, send: 0.9 }));
+      noise({ dur: 2.2, type: 'bandpass', f: 400, fTo: 5000, q: 2, g: 0.06, a: 0.6, send: 0.6 });
+    },
+    plate(on) {
+      tone({ f: on ? 70 : 60, r: 0.25, g: 0.22, send: 0.2, to: on ? 50 : 45 });
+      noise({ dur: 0.05, f: 1800, q: 3, g: 0.08 });
+      if (on) tone({ f: 659.25, t: 0.1, a: 0.01, r: 1.2, g: 0.04, send: 0.8 });
+    },
+    bridge(up) {
+      noise({ dur: 1.1, type: 'lowpass', f: up ? 180 : 600, fTo: up ? 600 : 150, q: 1, g: 0.12, a: 0.1, send: 0.3 });
+      if (up) [329.63, 440, 523.25, 659.25].forEach((f, k) => tone({ f, t: 0.3 + k * 0.1, r: 1.4, g: 0.035, send: 0.8 }));
+    },
+    push() {
+      noise({ dur: 0.3, type: 'lowpass', f: 500, fTo: 260, q: 1.5, g: 0.16, a: 0.03, send: 0.15 });
+      tone({ f: 70, r: 0.2, g: 0.08, send: 0 });
+    },
+    bump() { tone({ f: 120, r: 0.08, g: 0.05, send: 0 }); },
+    ember() { tone({ f: 880, a: 0.01, r: 0.4, g: 0.03, to: 1320, send: 0.5 }); },
+    enter() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, k) => tone({ f, t: k * 0.09, a: 0.01, r: 1.8, g: 0.05, send: 0.9 }));
+      noise({ dur: 1.4, type: 'highpass', f: 2000, fTo: 8000, g: 0.05, a: 0.3, send: 0.6 });
+    },
+    ui() { tone({ f: 660, a: 0.005, r: 0.18, g: 0.04, send: 0.3 }); },
+  };
+})();
+
+/* =====================================================================
+   ASSETS  –  procedurella texturer (canvas), material och geometrier
+   ===================================================================== */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ASSETS = (() => {
+  const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
+  function canvas(w, h, draw) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    return c;
+  }
+  function tex(c, { srgb = true, repeat = false } = {}) {
+    const t = new THREE.CanvasTexture(c);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  }
+  function speckle(g, w, h, R, n, light = 0.08, dark = 0.12) {
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = R() < 0.5 ? `rgba(255,255,255,${R() * light})` : `rgba(0,0,0,${R() * dark})`;
+      const s = 1 + R() * 2.5;
+      g.fillRect(R() * w, R() * h, s, s);
+    }
+  }
+  function crack(g, R, x, y, len) {
+    g.strokeStyle = 'rgba(15,20,20,0.55)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(x, y);
+    let a = R() * Math.PI * 2;
+    for (let i = 0; i < len; i++) { a += (R() - 0.5) * 1.1; x += Math.cos(a) * 6; y += Math.sin(a) * 6; g.lineTo(x, y); }
+    g.stroke();
+  }
+  function mossBlob(g, R, x, y, rad) {
+    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+    grd.addColorStop(0, hsl(72 + R() * 16, 55, 38, 0.95));
+    grd.addColorStop(0.6, hsl(78 + R() * 16, 50, 32, 0.6));
+    grd.addColorStop(1, hsl(80, 45, 30, 0));
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < rad * 3; i++) {
+      const a = R() * Math.PI * 2, d = Math.sqrt(R()) * rad * 0.9;
+      g.fillStyle = hsl(68 + R() * 30, 60, 30 + R() * 25, 0.8);
+      g.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, 2, 2);
+    }
+  }
+
+  // Sprucken sten i oregelbundna plattor, med eller utan mossa
+  function stone(seed, mossy) {
+    return canvas(256, 256, (g, w, h) => {
+      const R = rng(seed);
+      g.fillStyle = '#2a302f'; g.fillRect(0, 0, w, h);
+      let rects = [[0, 0, w, h]];
+      for (let i = 0; i < 6; i++) {
+        rects.sort((a, b) => b[2] * b[3] - a[2] * a[3]);
+        const [x, y, rw, rh] = rects.shift();
+        if (rw > rh) { const s = Math.round(rw * (0.35 + R() * 0.3)); rects.push([x, y, s, rh], [x + s, y, rw - s, rh]); }
+        else { const s = Math.round(rh * (0.35 + R() * 0.3)); rects.push([x, y, rw, s], [x, y + s, rw, rh - s]); }
+      }
+      for (const [x, y, rw, rh] of rects) {
+        const l = 34 + R() * 10;
+        g.fillStyle = hsl(165 + R() * 25, 7 + R() * 6, l); g.fillRect(x + 3, y + 3, rw - 6, rh - 6);
+        g.fillStyle = hsl(170, 8, l + 8, 0.6); g.fillRect(x + 3, y + 3, rw - 6, 3); g.fillRect(x + 3, y + 3, 3, rh - 6);
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 3, y + rh - 6, rw - 6, 3); g.fillRect(x + rw - 6, y + 3, 3, rh - 6);
+        if (R() < 0.35) { g.fillStyle = 'rgba(90,60,40,0.18)'; g.fillRect(x + 3, y + 3, rw - 6, rh - 6); }
+      }
+      speckle(g, w, h, R, 3500);
+      for (let i = 0; i < 5; i++) crack(g, R, R() * w, R() * h, 4 + R() * 8);
+      if (mossy) for (let i = 0; i < 16; i++) mossBlob(g, R, R() * w, R() * h, 14 + R() * 34);
+      else for (let i = 0; i < 3; i++) mossBlob(g, R, R() < 0.5 ? 0 : w, R() * h, 10 + R() * 14);
+    });
+  }
+
+  // Varmbrun klippa med skikt, för öarnas undersidor
+  function rock(seed) {
+    return canvas(128, 128, (g, w, h) => {
+      const R = rng(seed);
+      for (let y = 0; y < h; y += 4) {
+        g.fillStyle = hsl(18 + R() * 14, 22 + R() * 10, 22 + R() * 12);
+        g.fillRect(0, y, w, 4 + R() * 6);
+      }
+      for (let i = 0; i < 40; i++) {
+        g.fillStyle = `rgba(0,0,0,${0.1 + R() * 0.2})`;
+        g.fillRect(R() * w, R() * h, 2 + R() * 18, 1 + R() * 2);
+      }
+      speckle(g, w, h, R, 1600, 0.1, 0.2);
+      for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(70,110,40,0.35)'; g.fillRect(R() * w, 0, 3 + R() * 8, 6 + R() * 26); }
+    });
+  }
+
+  // Ristade runor: färgkarta (ristningar mörka) och emissionskarta (ristningar vita)
+  function glyphPath(g, R, x, y, s) {
+    const kind = R();
+    g.beginPath();
+    if (kind < 0.45) {
+      // fyrkantig spiral, som i concept art
+      let cx = x + s / 2, cy = y + s / 2, len = s / 8, dir = 0;
+      g.moveTo(cx, cy);
+      for (let i = 0; i < 7; i++) {
+        const dx = [1, 0, -1, 0][dir], dy = [0, 1, 0, -1][dir];
+        cx += dx * len; cy += dy * len; g.lineTo(cx, cy);
+        dir = (dir + 1) % 4; if (i % 2 === 1) len += s / 8;
+      }
+    } else if (kind < 0.7) {
+      g.arc(x + s / 2, y + s / 2, s * 0.32, 0, Math.PI * 2);
+      g.moveTo(x + s / 2, y + s * 0.1); g.lineTo(x + s / 2, y + s * 0.9);
+      g.moveTo(x + s * 0.25, y + s * 0.5); g.lineTo(x + s * 0.75, y + s * 0.5);
+    } else {
+      // runliknande tecken på ett 3x3-gitter med en lodrät stam
+      const p = (i, j) => [x + s * (0.2 + i * 0.3), y + s * (0.1 + j * 0.4)];
+      g.moveTo(...p(1, 0)); g.lineTo(...p(1, 2));
+      for (let k = 0; k < 2 + Math.floor(R() * 2); k++) {
+        const a = p(Math.floor(R() * 3), Math.floor(R() * 3)), b = p(Math.floor(R() * 3), Math.floor(R() * 3));
+        g.moveTo(...a); g.lineTo(...b);
+      }
+    }
+  }
+  function runeMaps(seed, w, h, panels) {
+    const R1 = rng(seed), R2 = rng(seed);
+    const base = canvas(w, h, (g) => {
+      g.fillStyle = '#4a5552'; g.fillRect(0, 0, w, h);
+      speckle(g, w, h, R1, w * h / 14, 0.1, 0.18);
+      for (let i = 0; i < 2; i++) mossBlob(g, R1, R1() * w, h - R1() * 30, 10 + R1() * 16);
+    });
+    const glyphs = [];
+    const ps = Math.min(w, h / panels) * 0.7;
+    for (let i = 0; i < panels; i++) glyphs.push([w / 2 - ps / 2, (h / panels) * i + (h / panels - ps) / 2, ps]);
+    const bg = base.getContext('2d');
+    glyphs.forEach(([x, y, s]) => {
+      bg.strokeStyle = 'rgba(20,26,26,0.7)'; bg.lineWidth = 3; bg.strokeRect(x - 6, y - 6, s + 12, s + 12);
+      bg.strokeStyle = '#1b2120'; bg.lineWidth = 7; bg.lineCap = 'square'; glyphPath(bg, rng(seed + x + y), x, y, s); bg.stroke();
+    });
+    const emi = canvas(w, h, (g) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      glyphs.forEach(([x, y, s]) => {
+        g.strokeStyle = '#fff'; g.lineWidth = 4.5; g.lineCap = 'square';
+        g.shadowColor = '#fff'; g.shadowBlur = 8;
+        glyphPath(g, rng(seed + x + y), x, y, s); g.stroke();
+        g.lineWidth = 1.5; g.strokeRect(x - 6, y - 6, s + 12, s + 12);
+      });
+    });
+    R2();
+    return { map: tex(base), emissive: tex(emi) };
+  }
+
+  function plateTop() {
+    const draw = (lineCol, bgCol) => canvas(128, 128, (g, w) => {
+      g.fillStyle = bgCol; g.fillRect(0, 0, w, w);
+      if (bgCol !== '#000') speckle(g, w, w, rng(5), 900);
+      g.strokeStyle = lineCol; g.lineWidth = 4;
+      g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(64, 64, 28, 0, Math.PI * 2); g.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        g.beginPath(); g.moveTo(64 + Math.cos(a) * 32, 64 + Math.sin(a) * 32); g.lineTo(64 + Math.cos(a) * 48, 64 + Math.sin(a) * 48); g.stroke();
+      }
+      g.beginPath(); g.moveTo(52, 64); g.lineTo(76, 64); g.moveTo(64, 52); g.lineTo(64, 76); g.stroke();
+    });
+    return { map: tex(draw('#1c2322', '#56625f')), emissive: tex(draw('#fff', '#000')) };
+  }
+
+  const waterFall = canvas(64, 256, (g, w, h) => {
+    const R = rng(77);
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) {
+      const x = R() * w, sw = 1 + R() * 4, y = R() * h, len = 40 + R() * 160, a = 0.25 + R() * 0.6;
+      for (const off of [0, -h, h]) {
+        const grd = g.createLinearGradient(0, y + off, 0, y + off + len);
+        grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(0.5, `rgba(255,255,255,${a})`); grd.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = grd; g.fillRect(x, y + off, sw, len);
+      }
+    }
+    g.fillStyle = 'rgba(220,250,250,0.18)'; g.fillRect(0, 0, w, h);
+  });
+  const waterPool = canvas(128, 128, (g, w, h) => {
+    const R = rng(31);
+    g.fillStyle = '#2a8f8a'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(200,255,245,0.35)'; g.lineWidth = 1.5;
+    for (let i = 0; i < 26; i++) {
+      g.beginPath(); const x = R() * w, y = R() * h; g.moveTo(x, y);
+      g.bezierCurveTo(x + 10, y + R() * 10, x + 20, y - R() * 10, x + 30, y + R() * 6); g.stroke();
+    }
+  });
+  const cloud = canvas(256, 256, (g, w, h) => {
+    const R = rng(9);
+    for (let i = 0; i < 70; i++) {
+      const a = R() * Math.PI * 2, d = Math.sqrt(R()) * 80, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, r = 18 + R() * 36;
+      const grd = g.createRadialGradient(x, y, 0, x, y, r);
+      grd.addColorStop(0, 'rgba(255,255,255,0.16)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  });
+
+  // Himmel: djup teal, varm glöd vid horisonten, månar, stjärnor och avlägsna ruinsiluetter
+  const sky = canvas(1024, 1024, (g, w, h) => {
+    const R = rng(4);
+    const lin = g.createLinearGradient(0, 0, 0, h);
+    lin.addColorStop(0, '#051a21'); lin.addColorStop(0.3, '#0c3039'); lin.addColorStop(0.55, '#1d4b51');
+    lin.addColorStop(0.72, '#3d6461'); lin.addColorStop(0.86, '#24474c'); lin.addColorStop(1, '#173a41');
+    g.fillStyle = lin; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      const y = Math.pow(R(), 1.6) * h * 0.5;
+      g.fillStyle = `rgba(220,250,245,${0.2 + R() * 0.6 * (1 - y / (h * 0.5))})`;
+      const s = R() < 0.06 ? 2.4 : 1.2; g.fillRect(R() * w, y, s, s);
+    }
+    const glow = g.createRadialGradient(w * 0.56, h * 0.6, 10, w * 0.56, h * 0.6, w * 0.42);
+    glow.addColorStop(0, 'rgba(255,196,120,0.95)'); glow.addColorStop(0.25, 'rgba(240,150,80,0.55)');
+    glow.addColorStop(0.6, 'rgba(160,110,80,0.18)'); glow.addColorStop(1, 'rgba(60,90,90,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, w, h);
+    const moon = (x, y, r, a) => {
+      g.fillStyle = `rgba(230,220,190,${a})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(10,40,48,0.85)'; g.beginPath(); g.arc(x + r * 0.45, y - r * 0.25, r * 0.92, 0, Math.PI * 2); g.fill();
+    };
+    moon(w * 0.62, h * 0.1, 26, 0.9); moon(w * 0.44, h * 0.06, 9, 0.7); moon(w * 0.74, h * 0.16, 6, 0.6);
+    // ruinsiluetter vid horisonten
+    for (let i = 0; i < 18; i++) {
+      const x = R() * w, base = h * (0.6 + R() * 0.12), hh = 30 + R() * 110, ww = 6 + R() * 16;
+      g.fillStyle = `rgba(30,70,75,${0.25 + R() * 0.3})`;
+      g.fillRect(x, base - hh, ww, hh);
+      if (R() < 0.4) { g.fillRect(x - 10, base - hh - 8, ww + 34, 8); g.fillRect(x + 24, base - hh, ww, hh); }
+      g.beginPath(); g.ellipse(x + ww / 2, base + 6, 50 + R() * 40, 12, 0, 0, Math.PI * 2); g.fill();
+    }
+    // molnband
+    for (let i = 0; i < 40; i++) {
+      const y = h * (0.5 + R() * 0.45), x = R() * w, rx = 80 + R() * 220, ry = 10 + R() * 24;
+      g.fillStyle = `rgba(${150 + R() * 60},${180 + R() * 40},${180 + R() * 30},${0.05 + R() * 0.08})`;
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    }
+  });
+
+  const T = {
+    stone: [tex(stone(11, false)), tex(stone(23, false))],
+    moss: [tex(stone(37, true)), tex(stone(41, true))],
+    rock: tex(rock(5)),
+    runePillar: runeMaps(101, 128, 256, 3),
+    runeBlock: runeMaps(202, 128, 128, 1),
+    runeArch: runeMaps(303, 64, 256, 4),
+    plate: plateTop(),
+    fall: tex(waterFall, { repeat: true }),
+    pool: tex(waterPool, { repeat: true }),
+    cloud: tex(cloud, { repeat: false }),
+    sky: tex(sky),
+  };
+
+  const std = (color, rough = 0.9, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, ...extra });
+  const M = {
+    stone: T.stone.map((map) => std(0xffffff, 0.92, { map })),
+    moss: T.moss.map((map) => std(0xffffff, 0.95, { map })),
+    rock: std(0xffe6d0, 0.95, { map: T.rock }),
+    bridge: std(0xc8cfc8, 0.9, { map: T.stone[1] }),
+    rail: std(0x93a09b, 0.9, { map: T.stone[0] }),
+    column: std(0xd4dcd6, 0.9, { map: T.stone[0] }),
+    mossLump: std(0x7f9e2e, 1),
+    leaf: std(0x1f8d78, 0.8, { emissive: 0x1fb898, emissiveIntensity: 0.35 }),
+    bulb: std(0x9ffff0, 0.5, { emissive: 0x2cf2c8, emissiveIntensity: 2.2 }),
+    vine: std(0x2f5a2a, 1),
+    metal: std(0x2c2622, 0.6, { metalness: 0.6 }),
+    coal: std(0x301810, 0.8, { emissive: 0xff5a10, emissiveIntensity: 0 }),
+    pool: std(0x2fa39b, 0.15, { map: T.pool, transparent: true, opacity: 0.82, emissive: 0x0c5a55, emissiveIntensity: 0.8 }),
+    fall: new THREE.MeshBasicMaterial({ color: 0xd8fff8, map: T.fall, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }),
+    foam: new THREE.MeshBasicMaterial({ color: 0xb8e8e0, transparent: true, opacity: 0.7 }),
+    mist: new THREE.MeshBasicMaterial({ color: 0x7fb4b2, map: T.cloud, transparent: true, opacity: 0.5, depthWrite: false }),
+    ghost: new THREE.MeshBasicMaterial({ color: 0x6ff5d6, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }),
+    flame: new THREE.MeshBasicMaterial({ color: 0xffe2a0 }),
+    flameOuter: new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
+    ring: new THREE.MeshBasicMaterial({ color: 0xffb860, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+    clickRing: new THREE.MeshBasicMaterial({ color: 0x6ff5d6, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+    platformRune: std(0x2a6660, 0.6, { emissive: 0x4ff0d0, emissiveIntensity: 1.4 }),
+  };
+  const runeMat = (maps, color) => std(0xffffff, 0.9, { map: maps.map, emissiveMap: maps.emissive, emissive: color, emissiveIntensity: 0.12 });
+
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const boxTop = box.clone().translate(0, -0.5, 0); // toppen vid y=0
+  const rockCol = new THREE.CylinderGeometry(0.707, 0.36, 1, 4, 3).rotateY(Math.PI / 4).translate(0, -0.5, 0);
+  // knöla till klippan lite
+  { const p = rockCol.attributes.position, R = rng(3); for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -0.05) { p.setX(i, p.getX(i) * (0.85 + R() * 0.3)); p.setZ(i, p.getZ(i) * (0.85 + R() * 0.3)); } } rockCol.computeVertexNormals(); }
+  const G = {
+    box, boxTop, rockCol,
+    sphere: new THREE.SphereGeometry(1, 8, 6),
+    lump: new THREE.IcosahedronGeometry(1, 1),
+    cone: new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0),
+    cyl: new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, 0.5, 0),
+    stem: new THREE.CylinderGeometry(0.5, 0.5, 1, 4).translate(0, 0.5, 0),
+    ring: new THREE.RingGeometry(0.5, 0.62, 40).rotateX(-Math.PI / 2),
+    plane: new THREE.PlaneGeometry(1, 1),
+  };
+  Object.values(G).forEach((g) => { g.userData.shared = true; });
+  return { T, M, G, runeMat, std };
+})();
+
+/* =====================================================================
+   Partikelsystem (shaders)  –  ljussporer, gnistor och portalvirvel
+   ===================================================================== */
+const SPORE_VS = `
+  attribute float aPhase; attribute vec3 aColor; attribute float aSize;
+  uniform float uTime; uniform vec3 uCenter; uniform vec3 uBox; uniform float uPx;
+  varying vec3 vColor; varying float vAlpha;
+  void main(){
+    vec3 p = position;
+    p.x += sin(uTime*0.31 + aPhase*6.2)*0.9;
+    p.y += sin(uTime*0.47 + aPhase*11.0)*0.45 + uTime*0.12*(0.4+fract(aPhase*7.0));
+    p.z += cos(uTime*0.27 + aPhase*5.3)*0.9;
+    p = mod(p - uCenter + uBox*0.5, uBox) - uBox*0.5 + uCenter;
+    vec4 mv = modelViewMatrix * vec4(p,1.0);
+    gl_Position = projectionMatrix * mv;
+    float tw = 0.5 + 0.5*sin(uTime*(1.3+aPhase*2.1) + aPhase*40.0);
+    gl_PointSize = uPx * aSize * (0.55 + tw*0.7);
+    vColor = aColor; vAlpha = 0.25 + 0.75*tw;
+  }`;
+const SOFT_FS = `
+  varying vec3 vColor; varying float vAlpha;
+  void main(){
+    float d = length(gl_PointCoord - 0.5);
+    float a = smoothstep(0.5, 0.0, d);
+    a *= a;
+    gl_FragColor = vec4(vColor * a * vAlpha, a * vAlpha);
+  }`;
+const BURST_VS = `
+  attribute vec3 aColor; attribute float aSize; attribute float aAlpha;
+  uniform float uPx;
+  varying vec3 vColor; varying float vAlpha;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position,1.0);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = uPx * aSize;
+    vColor = aColor; vAlpha = aAlpha;
+  }`;
+const PORTAL_VS = `
+  varying vec2 vUv;
+  void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+const PORTAL_FS = `
+  uniform float uTime; uniform float uOpen;
+  varying vec2 vUv;
+  void main(){
+    vec2 p = vUv * vec2(1.6, 2.6) - vec2(0.8, 0.0);
+    float rect = smoothstep(0.76, 0.70, abs(p.x)) * smoothstep(1.9, 1.8, p.y);
+    float circ = smoothstep(0.76, 0.70, length(p - vec2(0.0, 1.85)));
+    float m = max(rect, circ) * smoothstep(0.0, 0.08, p.y);
+    vec2 q = p - vec2(0.0, 1.25);
+    float r = length(q * vec2(1.0, 0.75));
+    float a = atan(q.y, q.x);
+    float sw = sin(a*3.0 + r*9.0 - uTime*2.4)*0.5 + 0.5;
+    float sw2 = sin(a*5.0 - r*15.0 + uTime*3.6)*0.5 + 0.5;
+    vec3 c1 = vec3(0.25, 1.0, 0.85), c2 = vec3(1.0, 0.62, 0.25);
+    vec3 col = mix(c1, c2, sw*0.55) * (0.55 + sw2*0.9);
+    col *= 0.62;
+    col += vec3(1.0, 0.92, 0.75) * smoothstep(0.5, 0.0, r) * 0.45 * uOpen;
+    float alpha = m * uOpen * (0.5 + 0.5*sw);
+    gl_FragColor = vec4(col * alpha, alpha);
+  }`;
+
+/* =====================================================================
+   Rendering, scen, kamera
+   ===================================================================== */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = ASSETS.T.sky;
+scene.fog = new THREE.FogExp2(CONFIG.fog.color, CONFIG.fog.density);
+
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize(); // 45° vridning, 35.264° lutning
+const camTarget = new THREE.Vector3();
+const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
+const SCREEN_UP = new THREE.Vector3(-1, 0, -1).normalize();
+
+const hemi = new THREE.HemisphereLight(0x7fc0c4, 0x5a4030, 1.25);
+scene.add(hemi);
+const ambient = new THREE.AmbientLight(0x2c5a60, 0.55);
+scene.add(ambient);
+const sunset = new THREE.DirectionalLight(0xffae6a, 1.5); // varmt ljus från horisonten åt höger
+sunset.position.set(-12, 7, -9);
+scene.add(sunset, sunset.target);
+const moon = new THREE.DirectionalLight(0x8fd8e0, 0.6);
+moon.position.set(8, 14, 3);
+scene.add(moon, moon.target);
+
+const rtSize = new THREE.Vector2();
+renderer.getDrawingBufferSize(rtSize);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(rtSize.x, rtSize.y, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), CONFIG.bloom.strength, CONFIG.bloom.radius, CONFIG.bloom.threshold);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, aspect = w / h;
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloom.resolution.set(w / 2, h / 2);
+  // Synlig yta: minst viewSize på höjden, och minst ~9 enheter brett på smala skärmar
+  const viewH = Math.max(CONFIG.camera.viewSize, 8 / aspect);
+  camera.left = (-viewH * aspect) / 2; camera.right = (viewH * aspect) / 2;
+  camera.top = viewH / 2; camera.bottom = -viewH / 2;
+  camera.updateProjectionMatrix();
+  // himmelstexturen beskärs som "cover" så att månarna inte blir ovala
+  const sky = ASSETS.T.sky;
+  if (aspect > 1) { sky.repeat.set(1, 1 / aspect); sky.offset.set(0, (1 - 1 / aspect) * 0.42); }
+  else { sky.repeat.set(aspect, 1); sky.offset.set((1 - aspect) / 2, 0); }
+  const px = renderer.getPixelRatio();
+  PARTICLES.setPixelRatio(px);
+}
+
+/* =====================================================================
+   PARTICLES  –  ljussporer som följer kameran, gnistor och portalvirvel
+   ===================================================================== */
+const PARTICLES = (() => {
+  // Svävande ljussporer och eldflugor
+  const N = 260, R = rng(8);
+  const pos = new Float32Array(N * 3), phase = new Float32Array(N), col = new Float32Array(N * 3), size = new Float32Array(N);
+  const box = new THREE.Vector3(26, 8, 26);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = R() * box.x; pos[i * 3 + 1] = R() * box.y; pos[i * 3 + 2] = R() * box.z;
+    phase[i] = R();
+    const amber = R() < 0.22;
+    const c = new THREE.Color(amber ? 0xffb050 : 0x6ff5d6).multiplyScalar(amber ? 1.6 : 1.3);
+    col.set([c.r, c.g, c.b], i * 3);
+    size[i] = amber ? 6 + R() * 4 : 3 + R() * 5;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+  g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  const sporeMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uBox: { value: box }, uPx: { value: 1 } },
+    vertexShader: SPORE_VS, fragmentShader: SOFT_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const spores = new THREE.Points(g, sporeMat);
+  spores.frustumCulled = false;
+  scene.add(spores);
+
+  // Gnistor/skurar som simuleras på CPU
+  const B = 400;
+  const bp = new Float32Array(B * 3), bc = new Float32Array(B * 3), bs = new Float32Array(B), ba = new Float32Array(B);
+  const vel = new Float32Array(B * 3), life = new Float32Array(B), maxLife = new Float32Array(B), drag = new Float32Array(B), grav = new Float32Array(B), baseSize = new Float32Array(B);
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute('position', new THREE.BufferAttribute(bp, 3));
+  bg.setAttribute('aColor', new THREE.BufferAttribute(bc, 3));
+  bg.setAttribute('aSize', new THREE.BufferAttribute(bs, 1));
+  bg.setAttribute('aAlpha', new THREE.BufferAttribute(ba, 1));
+  const burstMat = new THREE.ShaderMaterial({
+    uniforms: { uPx: { value: 1 } }, vertexShader: BURST_VS, fragmentShader: SOFT_FS,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const bursts = new THREE.Points(bg, burstMat);
+  bursts.frustumCulled = false;
+  scene.add(bursts);
+  let cursor = 0;
+  const tmpC = new THREE.Color();
+
+  function emit(p, { n = 20, color = 0xffb050, speed = 1.5, up = 1, life: L = 1, size: S = 8, gravity = -0.5, spread = 0.1, drag: D = 1.5, intensity = 1.6 } = {}) {
+    tmpC.set(color).multiplyScalar(intensity);
+    for (let k = 0; k < n; k++) {
+      const i = cursor; cursor = (cursor + 1) % B;
+      const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
+      bp[i * 3] = p.x + (Math.random() - 0.5) * spread; bp[i * 3 + 1] = p.y + (Math.random() - 0.5) * spread; bp[i * 3 + 2] = p.z + (Math.random() - 0.5) * spread;
+      vel[i * 3] = Math.cos(a) * s; vel[i * 3 + 1] = up * (0.4 + Math.random()) ; vel[i * 3 + 2] = Math.sin(a) * s;
+      life[i] = maxLife[i] = L * (0.6 + Math.random() * 0.6);
+      drag[i] = D; grav[i] = gravity; baseSize[i] = S * (0.6 + Math.random() * 0.6);
+      bc[i * 3] = tmpC.r; bc[i * 3 + 1] = tmpC.g; bc[i * 3 + 2] = tmpC.b;
+    }
+  }
+  function update(dt, t, center) {
+    sporeMat.uniforms.uTime.value = t;
+    sporeMat.uniforms.uCenter.value.set(center.x, center.y - 1.5, center.z);
+    for (let i = 0; i < B; i++) {
+      if (life[i] <= 0) { ba[i] = 0; continue; }
+      life[i] -= dt;
+      const k = Math.exp(-drag[i] * dt);
+      vel[i * 3] *= k; vel[i * 3 + 2] *= k; vel[i * 3 + 1] = vel[i * 3 + 1] * k + grav[i] * dt;
+      bp[i * 3] += vel[i * 3] * dt; bp[i * 3 + 1] += vel[i * 3 + 1] * dt; bp[i * 3 + 2] += vel[i * 3 + 2] * dt;
+      const f = Math.max(0, life[i] / maxLife[i]);
+      ba[i] = Math.min(1, f * 2.2); bs[i] = baseSize[i] * (0.4 + f * 0.6);
+    }
+    bg.attributes.position.needsUpdate = true; bg.attributes.aAlpha.needsUpdate = true;
+    bg.attributes.aSize.needsUpdate = true; bg.attributes.aColor.needsUpdate = true;
+  }
+  function clear() { life.fill(0); ba.fill(0); }
+  function setPixelRatio(px) { sporeMat.uniforms.uPx.value = px; burstMat.uniforms.uPx.value = px; }
+  return { emit, update, clear, setPixelRatio };
+})();
+
+/* =====================================================================
+   WORLD  –  nivågenerator, öar, broar, vatten, pussel och kulisser
+   ===================================================================== */
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const LAND = new Set('#,wPSOBRTX');
+const WALK = new Set('#,=wPSOB');
+
+class Batch {
+  constructor(geo, mat, cast = true) { this.geo = geo; this.mat = mat; this.cast = cast; this.items = []; }
+  add(x, y, z, sx, sy, sz, ry = 0, color = null, rx = 0, rz = 0) { this.items.push({ x, y, z, sx, sy, sz, ry, rx, rz, color }); }
+  build(parent) {
+    if (!this.items.length) return null;
+    const m = new THREE.InstancedMesh(this.geo, this.mat, this.items.length);
+    const d = new THREE.Object3D(), white = new THREE.Color(1, 1, 1);
+    const anyColor = this.items.some((e) => e.color);
+    this.items.forEach((e, i) => {
+      d.position.set(e.x, e.y, e.z); d.rotation.set(e.rx, e.ry, e.rz); d.scale.set(e.sx, e.sy, e.sz);
+      d.updateMatrix(); m.setMatrixAt(i, d.matrix);
+      if (anyColor) m.setColorAt(i, e.color || white);
+    });
+    m.castShadow = this.cast; m.receiveShadow = true; m.frustumCulled = false;
+    parent.add(m);
+    return m;
+  }
+}
+
+const WORLD = {
+  group: null, grid: [], rows: 0, cols: 0, level: null,
+  pillars: [], blocks: [], plates: [], hidden: [], platforms: [], portal: null,
+  waterfalls: [], waterTiles: [], mist: [], pickables: [], solidExtra: new Set(),
+  bridgeT: 0, bridgeUp: false, start: new THREE.Vector3(), center: new THREE.Vector3(),
+
+  ch(c, r) { return (this.grid[r] && this.grid[r][c]) || '.'; },
+  isLand(c, r) { return LAND.has(this.ch(c, r)); },
+  blockAt(c, r) { return this.blocks.find((b) => b.c === c && b.r === r) || null; },
+  hiddenAt(c, r) { return this.hidden.find((h) => h.c === c && h.r === r) || null; },
+
+  isWalkableCell(c, r, ignoreBlocks = false) {
+    const ch = this.ch(c, r);
+    if (ch === 'h') { const h = this.hiddenAt(c, r); return !!h && h.a > 0.95; }
+    if (!WALK.has(ch)) return false;
+    if (this.solidExtra.has(c + ',' + r)) return false;
+    if (!ignoreBlocks && this.blockAt(c, r)) return false;
+    return true;
+  },
+  platformAt(x, z) {
+    for (const p of this.platforms) if (Math.abs(x - p.pos.x) <= 0.5 && Math.abs(z - p.pos.z) <= 0.5) return p;
+    return null;
+  },
+  isWalkablePoint(x, z) {
+    if (this.platformAt(x, z)) return true;
+    return this.isWalkableCell(Math.round(x), Math.round(z));
+  },
+  canStand(x, z) {
+    const r = CONFIG.player.radius, d = r * 0.72;
+    return this.isWalkablePoint(x, z) &&
+      this.isWalkablePoint(x + r, z) && this.isWalkablePoint(x - r, z) &&
+      this.isWalkablePoint(x, z + r) && this.isWalkablePoint(x, z - r) &&
+      this.isWalkablePoint(x + d, z + d) && this.isWalkablePoint(x - d, z - d) &&
+      this.isWalkablePoint(x + d, z - d) && this.isWalkablePoint(x - d, z + d);
+  },
+  canReceiveBlock(c, r) {
+    const ch = this.ch(c, r);
+    return '#,wPSB'.includes(ch) && ch !== '.' && !this.blockAt(c, r) && !this.solidExtra.has(c + ',' + r);
+  },
+
+  // Bredden-först-sökning på rutnätet för klicka-för-att-gå
+  findPath(from, to) {
+    const key = (c, r) => c + ',' + r;
+    if (!this.isWalkableCell(to[0], to[1])) return null;
+    const prev = new Map([[key(...from), null]]);
+    const q = [from];
+    while (q.length) {
+      const [c, r] = q.shift();
+      if (c === to[0] && r === to[1]) {
+        const path = []; let k = key(c, r);
+        while (k) { const [x, y] = k.split(',').map(Number); path.unshift([x, y]); k = prev.get(k); }
+        return path;
+      }
+      for (const [dc, dr] of DIRS) {
+        const nc = c + dc, nr = r + dr, k = key(nc, nr);
+        if (prev.has(k) || !this.isWalkableCell(nc, nr)) continue;
+        prev.set(k, key(c, r)); q.push([nc, nr]);
+      }
+    }
+    return null;
+  },
+
+  clear() {
+    if (!this.group) return;
+    scene.remove(this.group);
+    this.group.traverse((o) => {
+      if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+      if (o.material && o.material.userData && o.material.userData.own) {
+        if (o.material.map && o.material.map.userData.own) o.material.map.dispose();
+        o.material.dispose();
+      }
+    });
+    this.group = null;
+  },
+
+  build(index) {
+    this.clear();
+    const L = CONFIG.levels[index];
+    this.level = L;
+    this.grid = L.map.map((row) => row.split(''));
+    this.rows = this.grid.length; this.cols = Math.max(...L.map.map((r) => r.length));
+    this.pillars = []; this.blocks = []; this.plates = []; this.hidden = []; this.platforms = [];
+    this.waterfalls = []; this.waterTiles = []; this.mist = []; this.pickables = []; this.solidExtra = new Set();
+    this.portal = null; this.bridgeT = 0; this.bridgeUp = false;
+    const R = rng(1000 + index * 77);
+    const group = new THREE.Group(); this.group = group; scene.add(group);
+
+    const B = {
+      slab: [0, 1].map((i) => new Batch(ASSETS.G.boxTop, ASSETS.M.stone[i])),
+      moss: [0, 1].map((i) => new Batch(ASSETS.G.boxTop, ASSETS.M.moss[i])),
+      rock: new Batch(ASSETS.G.rockCol, ASSETS.M.rock),
+      chunk: new Batch(ASSETS.G.lump, ASSETS.M.rock),
+      bridge: new Batch(ASSETS.G.boxTop, ASSETS.M.bridge),
+      rail: new Batch(ASSETS.G.box, ASSETS.M.rail),
+      lump: new Batch(ASSETS.G.lump, ASSETS.M.mossLump),
+      leaf: new Batch(ASSETS.G.cone, ASSETS.M.leaf, false),
+      bulb: new Batch(ASSETS.G.sphere, ASSETS.M.bulb, false),
+      stem: new Batch(ASSETS.G.stem, ASSETS.M.vine, false),
+      vine: new Batch(ASSETS.G.box, ASSETS.M.vine, false),
+      rubble: new Batch(ASSETS.G.box, ASSETS.M.stone[0]),
+      foam: new Batch(ASSETS.G.sphere, ASSETS.M.foam, false),
+    };
+    this.B = B;
+    const tint = (l) => new THREE.Color().setHSL(0.45 + R() * 0.08, 0.05 + R() * 0.08, l + R() * 0.12);
+
+    let minC = 1e9, maxC = -1e9, minR = 1e9, maxR = -1e9;
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const ch = this.ch(c, r);
+      if (ch === '.') continue;
+      minC = Math.min(minC, c); maxC = Math.max(maxC, c); minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+      if (ch === 'S') this.start.set(c, 0, r);
+    }
+    this.center.set((minC + maxC) / 2, 0, (minR + maxR) / 2);
+    this.bounds = { minC, maxC, minR, maxR };
+
+    // ---- Plattor, klippor och broar ----
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const ch = this.ch(c, r);
+      if (ch === '.') continue;
+      if (LAND.has(ch)) this.buildLandTile(c, r, ch, R, B, tint);
+      else if (ch === '=') this.buildBridgeTile(c, r, B.bridge, B.rail, R);
+    }
+    // ---- Objekt ----
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const ch = this.ch(c, r);
+      if (ch === 'R') this.buildPillar(c, r, this.pillars.length, R);
+      else if (ch === 'T') this.buildColumn(c, r, R, B);
+      else if (ch === 'P') this.buildPlate(c, r);
+      else if (ch === 'B') this.buildBlock(c, r, R, B);
+      else if (ch === 'O') this.buildPortal(c, r, R, B);
+      else if (ch === 'h') this.buildHidden(c, r, R);
+    }
+    this.orderHidden();
+    for (const m of L.moving || []) this.buildPlatform(m, R, B);
+    this.buildBackdrop(R);
+    this.buildMist(R);
+    Object.values(B).flat().forEach((b) => b.build(group));
+  },
+
+  edgeVoid(c, r) { return DIRS.filter(([dc, dr]) => this.ch(c + dc, r + dr) === '.'); },
+
+  plantCluster(B, x, y, z, R, scale = 1) {
+    const n = 2 + Math.floor(R() * 4);
+    for (let i = 0; i < n; i++) {
+      const a = R() * Math.PI * 2, d = R() * 0.12 * scale;
+      const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, h = (0.08 + R() * 0.22) * scale;
+      B.stem.add(px, y, pz, 0.012, h, 0.012, 0, null, (R() - 0.5) * 0.5, (R() - 0.5) * 0.5);
+      const bs = (0.025 + R() * 0.035) * scale;
+      B.bulb.add(px, y + h, pz, bs, bs * 1.2, bs);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = R() * Math.PI * 2;
+      B.leaf.add(x + Math.cos(a) * 0.05 * scale, y, z + Math.sin(a) * 0.05 * scale, 0.03 * scale, (0.12 + R() * 0.12) * scale, 0.012 * scale, a, null, Math.cos(a) * 0.5, Math.sin(a) * 0.5);
+    }
+  },
+
+  buildLandTile(c, r, ch, R, B, tint) {
+    const water = ch === 'w';
+    const mossy = ch === ',' || (ch !== 'w' && R() < 0.18);
+    const top = water ? -0.16 : 0;
+    const v = Math.floor(R() * 2);
+    (mossy ? B.moss[v] : B.slab[v]).add(c, top, r, 1, 0.42, 1, Math.floor(R() * 4) * Math.PI / 2, tint(0.82));
+    // Djupare klippa mitt på ön, grundare vid kanten
+    let n = 0;
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (this.isLand(c + dc, r + dr)) n++;
+    const depth = 0.5 + n * 0.11 + R() * 0.7;
+    B.rock.add(c, top - 0.4, r, 1, depth, 1, 0, tint(0.75).lerp(new THREE.Color(1, 0.85, 0.7), 0.4));
+    if (n > 14) B.rock.add(c + (R() - 0.5) * 0.3, top - 0.4 - depth * 0.85, r + (R() - 0.5) * 0.3, 0.6, depth * (0.6 + R() * 0.8), 0.6, R() * 3);
+    const voids = this.edgeVoid(c, r);
+    for (const [dc, dr] of voids) {
+      // utstickande klippbitar som bryter de raka kanterna
+      if (R() < 0.8) {
+        const s = 0.18 + R() * 0.22;
+        B.chunk.add(c + dc * 0.48 + (R() - 0.5) * 0.6 * (dr ? 1 : 0), top - 0.45 - R() * 0.5, r + dr * 0.48 + (R() - 0.5) * 0.6 * (dc ? 1 : 0), s, s * 1.4, s, R() * 6);
+      }
+      // hängande rankor med lysande knoppar
+      if (R() < 0.45) {
+        const len = 0.3 + R() * 1.3;
+        const vx = c + dc * 0.52 + (R() - 0.5) * 0.8 * (dr ? 1 : 0), vz = r + dr * 0.52 + (R() - 0.5) * 0.8 * (dc ? 1 : 0);
+        B.vine.add(vx, top - 0.2 - len / 2, vz, 0.025, len, 0.025);
+        if (R() < 0.7) B.bulb.add(vx, top - 0.2 - len, vz, 0.035, 0.045, 0.035);
+      }
+      // mosskuddar och växter längs kanten
+      if (!water && R() < 0.55) {
+        const t = (R() - 0.5) * 0.8;
+        const x = c + dc * 0.36 + (dr ? t : 0), z = r + dr * 0.36 + (dc ? t : 0);
+        if (R() < 0.6) this.plantCluster(B, x, 0, z, R, 1 + R() * 0.6);
+        else B.lump.add(x, 0, z, 0.14 + R() * 0.12, 0.05 + R() * 0.05, 0.14 + R() * 0.12, R() * 3);
+      }
+      if (!water && R() < 0.12 && !'POB'.includes(ch)) {
+        const t = (R() - 0.5) * 0.7;
+        B.rubble.add(c + dc * 0.38 + (dr ? t : 0), 0.05, r + dr * 0.38 + (dc ? t : 0), 0.12 + R() * 0.1, 0.1 + R() * 0.1, 0.12 + R() * 0.12, R() * 3, tint(0.7));
+      }
+    }
+    if (!water && voids.length === 0 && R() < 0.12 && ch !== 'P') {
+      B.lump.add(c + (R() - 0.5) * 0.6, 0, r + (R() - 0.5) * 0.6, 0.12 + R() * 0.12, 0.03 + R() * 0.03, 0.12 + R() * 0.12, R() * 3);
+    }
+    if (water) {
+      const pool = new THREE.Mesh(ASSETS.G.plane, ASSETS.M.pool);
+      pool.rotation.x = -Math.PI / 2; pool.position.set(c, -0.06, r); pool.receiveShadow = true;
+      this.group.add(pool);
+      this.waterTiles.push({ c, r });
+      for (const [dc, dr] of voids) this.buildWaterfall(c + dc * 0.5, -0.06, r + dr * 0.5, dc, dr, 9 + R() * 3, 0.72, B, R);
+    }
+  },
+
+  buildWaterfall(x, y, z, dc, dr, len, width, B, R, parent = this.group) {
+    const geo = new THREE.PlaneGeometry(width, len, 1, 8);
+    geo.translate(0, -len / 2, 0);
+    // bågen ut från kanten
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const t = -p.getY(i) / len; p.setZ(i, Math.sqrt(Math.max(0, t)) * 0.5); }
+    const m = new THREE.Mesh(geo, ASSETS.M.fall.clone());
+    m.material.userData.own = true;
+    m.material.map = ASSETS.T.fall.clone(); m.material.map.needsUpdate = true; m.material.map.userData.own = true;
+    m.material.map.repeat.set(1, len / 4);
+    m.position.set(x, y, z);
+    m.rotation.y = Math.atan2(dc, dr);
+    parent.add(m);
+    this.waterfalls.push({ mesh: m, speed: 0.9 + R() * 0.4, x, z });
+    if (B) for (let i = 0; i < 5; i++) {
+      const t = (R() - 0.5) * width;
+      B.foam.add(x + (dr ? t : 0), y + 0.01, z + (dc ? t : 0), 0.06 + R() * 0.04, 0.025, 0.06 + R() * 0.04);
+    }
+  },
+
+  buildBridgeTile(c, r, slabB, railB, R, ox = 0, oz = 0) {
+    slabB.add(c - ox, 0, r - oz, 1, 0.22, 0.98, 0, new THREE.Color().setHSL(0.45, 0.06, 0.78 + R() * 0.12));
+    slabB.add(c - ox, -0.22, r - oz, 0.8, 0.22, 0.8, 0, new THREE.Color(0.55, 0.5, 0.48));
+    for (const [dc, dr] of DIRS) {
+      const nch = this.ch(c + dc, r + dr);
+      if (nch !== '.') continue;
+      const ex = c - ox + dc * 0.44, ez = r - oz + dr * 0.44;
+      const along = dr !== 0; // ledstången löper längs x om grannen ligger i z-led
+      for (const s of [-0.42, 0.42]) railB.add(ex + (along ? s : 0), 0.22, ez + (along ? 0 : s), 0.11, 0.44, 0.11);
+      railB.add(ex, 0.12, ez, 0.06, 0.24, 0.06);
+      railB.add(ex, 0.43, ez, along ? 0.98 : 0.07, 0.06, along ? 0.07 : 0.98);
+    }
+  },
+
+  buildPillar(c, r, idx, R) {
+    const g = new THREE.Group(); g.position.set(c, 0, r);
+    const stone = ASSETS.M.column;
+    const mk = (geo, mat, x, y, z, sx, sy, sz, cast = true) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+      m.castShadow = cast; m.receiveShadow = true; g.add(m); return m;
+    };
+    const runeMat = ASSETS.runeMat(ASSETS.T.runePillar, CONFIG.palette.amber); runeMat.userData.own = true;
+    mk(ASSETS.G.box, stone, 0, 0.14, 0, 0.88, 0.28, 0.88);
+    mk(ASSETS.G.box, stone, 0, 0.34, 0, 0.72, 0.14, 0.72);
+    mk(ASSETS.G.box, runeMat, 0, 1.2, 0, 0.56, 1.6, 0.56);
+    mk(ASSETS.G.box, stone, 0, 2.06, 0, 0.74, 0.16, 0.74);
+    mk(ASSETS.G.box, stone, 0, 2.2, 0, 0.62, 0.14, 0.62);
+    const bowl = new THREE.CylinderGeometry(0.3, 0.17, 0.2, 8);
+    mk(bowl, ASSETS.M.metal, 0, 2.37, 0, 1, 1, 1);
+    const coalMat = ASSETS.M.coal.clone(); coalMat.userData.own = true;
+    mk(ASSETS.G.lump, coalMat, 0, 2.46, 0, 0.2, 0.06, 0.2, false);
+    const flame = new THREE.Group(); flame.position.set(0, 2.47, 0); g.add(flame);
+    const fo = new THREE.Mesh(ASSETS.G.cone, ASSETS.M.flameOuter); fo.scale.set(0.2, 0.55, 0.2); flame.add(fo);
+    const fi = new THREE.Mesh(ASSETS.G.cone, ASSETS.M.flame); fi.scale.set(0.1, 0.34, 0.1); flame.add(fi);
+    flame.scale.setScalar(0.001);
+    const light = new THREE.PointLight(0xff9a3c, 0, 8, 1.5); light.position.set(0, 2.75, 0); g.add(light);
+    // mossa på kapitälet och vid foten
+    for (let i = 0; i < 3; i++) this.B.lump.add(c + (R() - 0.5) * 0.6, 2.13, r + (R() - 0.5) * 0.6, 0.12 + R() * 0.08, 0.05, 0.12 + R() * 0.08, R() * 3);
+    for (let i = 0; i < 2; i++) { const a = R() * Math.PI * 2; this.plantCluster(this.B, c + Math.cos(a) * 0.45, 0, r + Math.sin(a) * 0.45, R, 1.2); }
+    const vlen = 0.4 + R() * 0.8; this.B.vine.add(c + 0.37, 2.0 - vlen / 2, r + (R() - 0.5) * 0.4, 0.025, vlen, 0.025);
+    this.group.add(g);
+    const p = { c, r, idx, g, runeMat, coalMat, flame, light, lit: false, t: 0, igniting: false, hover: 0, kind: 'pillar' };
+    g.traverse((o) => { o.userData.pick = p; });
+    this.pickables.push(g);
+    this.pillars.push(p);
+  },
+
+  buildColumn(c, r, R, B) {
+    const h = 1.1 + R() * 1.6;
+    const g = new THREE.Group(); g.position.set(c, 0, r);
+    const base = new THREE.Mesh(ASSETS.G.box, ASSETS.M.column); base.position.y = 0.12; base.scale.set(0.8, 0.24, 0.8);
+    const shaft = new THREE.Mesh(ASSETS.G.cyl, ASSETS.M.column); shaft.position.y = 0.24; shaft.scale.set(0.27, h, 0.27);
+    g.add(base, shaft);
+    if (R() < 0.6) {
+      const cap = new THREE.Mesh(ASSETS.G.box, ASSETS.M.column); cap.position.y = 0.24 + h + 0.08; cap.scale.set(0.7, 0.16, 0.7);
+      cap.rotation.set((R() - 0.5) * 0.2, R(), (R() - 0.5) * 0.2); g.add(cap);
+    } else {
+      // avbruten topp
+      const broken = new THREE.Mesh(ASSETS.G.box, ASSETS.M.column); broken.position.set(0.5, 0.12, 0.3); broken.scale.set(0.5, 0.24, 0.3); broken.rotation.y = R() * 3;
+      g.add(broken);
+    }
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    for (let i = 0; i < 3; i++) B.lump.add(c + (R() - 0.5) * 0.4, 0.3 + R() * h, r + (R() - 0.5) * 0.4, 0.12, 0.08 + R() * 0.1, 0.12, R() * 3);
+    const vl = 0.5 + R() * h * 0.7; B.vine.add(c + 0.27, h - vl / 2, r, 0.025, vl, 0.025);
+    B.bulb.add(c + 0.27, h - vl, r, 0.04, 0.05, 0.04);
+    this.plantCluster(B, c - 0.35, 0, r + 0.3, R, 1.3);
+    this.group.add(g);
+  },
+
+  buildPlate(c, r) {
+    const g = new THREE.Group(); g.position.set(c, 0, r);
+    const top = ASSETS.T.plate;
+    const sideMat = ASSETS.M.rail;
+    const topMat = ASSETS.std(0xffffff, 0.85, { map: top.map, emissiveMap: top.emissive, emissive: CONFIG.palette.cyan, emissiveIntensity: 0.35 });
+    topMat.userData.own = true;
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.43, 0.09, 24), [sideMat, topMat, sideMat]);
+    disc.position.y = 0.045; disc.receiveShadow = true; disc.castShadow = true;
+    g.add(disc);
+    this.group.add(g);
+    this.plates.push({ c, r, g, disc, topMat, pressed: false, depth: 0 });
+  },
+
+  buildBlock(c, r, R, B) {
+    const g = new THREE.Group(); g.position.set(c, 0, r);
+    const mat = ASSETS.runeMat(ASSETS.T.runeBlock, CONFIG.palette.cyan); mat.emissiveIntensity = 0.5; mat.userData.own = true;
+    const m = new THREE.Mesh(ASSETS.G.box, mat); m.scale.setScalar(0.84); m.position.y = 0.42;
+    m.castShadow = true; m.receiveShadow = true; g.add(m);
+    const lumpMat = ASSETS.M.mossLump;
+    for (let i = 0; i < 2; i++) {
+      const l = new THREE.Mesh(ASSETS.G.lump, lumpMat); l.position.set((R() - 0.5) * 0.5, 0.84, (R() - 0.5) * 0.5); l.scale.set(0.16, 0.05, 0.14); g.add(l);
+    }
+    this.group.add(g);
+    const b = { c, r, g, mat, from: null, to: null, t: 1, kind: 'block' };
+    g.traverse((o) => { o.userData.pick = b; });
+    this.pickables.push(g);
+    this.blocks.push(b);
+  },
+
+  buildPortal(c, r, R, B) {
+    // Öppningen vänds mot den gångbara grannen vars motsatta sida är tom
+    let face = [0, 1];
+    for (const [dc, dr] of DIRS) {
+      if (WALK.has(this.ch(c + dc, r + dr)) && !WALK.has(this.ch(c - dc, r - dr))) { face = [dc, dr]; break; }
+    }
+    const alongX = face[1] !== 0;
+    const g = new THREE.Group(); g.position.set(c, 0, r);
+    g.rotation.y = alongX ? 0 : Math.PI / 2;
+    const runeMat = ASSETS.runeMat(ASSETS.T.runeArch, CONFIG.palette.cyan); runeMat.emissiveIntensity = 0.1; runeMat.userData.own = true;
+    const stone = ASSETS.M.column;
+    const add = (geo, mat, x, y, z, sx, sy, sz, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.z = rz;
+      m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+    };
+    for (const s of [-1, 1]) {
+      add(ASSETS.G.box, stone, s, 0.15, 0, 0.7, 0.3, 0.7);
+      add(ASSETS.G.box, runeMat, s, 1.05, 0, 0.48, 1.6, 0.48);
+      add(ASSETS.G.box, stone, s, 1.92, 0, 0.62, 0.16, 0.62);
+    }
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.27, 5, 20, Math.PI), stone);
+    arc.position.y = 1.98; arc.castShadow = true; g.add(arc);
+    add(ASSETS.G.box, runeMat, 0, 3.2, 0, 0.42, 0.5, 0.5);
+    // mossa och rankor över bågen
+    for (let i = 0; i < 6; i++) {
+      const a = R() * Math.PI, x = Math.cos(a) * 1.0, y = 1.98 + Math.sin(a) * 1.0 + 0.2;
+      const l = new THREE.Mesh(ASSETS.G.lump, ASSETS.M.mossLump); l.position.set(x, y, (R() - 0.5) * 0.3); l.scale.set(0.18, 0.08, 0.22); g.add(l);
+      if (R() < 0.6) {
+        const vl = 0.3 + R() * 0.9;
+        const v = new THREE.Mesh(ASSETS.G.box, ASSETS.M.vine); v.position.set(x, y - vl / 2, 0.2 * (R() < 0.5 ? -1 : 1)); v.scale.set(0.025, vl, 0.025); g.add(v);
+        const b = new THREE.Mesh(ASSETS.G.sphere, ASSETS.M.bulb); b.position.set(x, y - vl, v.position.z); b.scale.setScalar(0.04); g.add(b);
+      }
+    }
+    const surf = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uOpen: { value: 0.06 } }, vertexShader: PORTAL_VS, fragmentShader: PORTAL_FS,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    surf.userData.own = true;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.6), surf); plane.position.y = 1.3; g.add(plane);
+    const light = new THREE.PointLight(0x7ff0e0, 0, 9, 1.5); light.position.set(0, 1.4, face[1] * 0.6 || face[0] * 0.6); g.add(light);
+    this.group.add(g);
+    // pelarna står på grannrutorna, så de blir solida
+    const ax = alongX ? [1, 0] : [0, 1];
+    for (const s of [-1, 1]) this.solidExtra.add((c + ax[0] * s) + ',' + (r + ax[1] * s));
+    this.portal = { c, r, g, face, surf, light, runeMat, open: 0, opening: false, isOpen: false, kind: 'portal' };
+    g.traverse((o) => { o.userData.pick = this.portal; });
+    this.pickables.push(g);
+    for (const s of [-1, 1]) this.plantCluster(this.B, c + ax[0] * s * 1.0 + face[0] * 0.4, 0, r + ax[1] * s * 1.0 + face[1] * 0.4, R, 1.4);
+  },
+
+  buildHidden(c, r, R) {
+    const g = new THREE.Group(); g.position.set(c, 0, r);
+    const slab = new Batch(ASSETS.G.boxTop, ASSETS.M.bridge), rail = new Batch(ASSETS.G.box, ASSETS.M.rail);
+    this.buildBridgeTile(c, r, slab, rail, R, c, r);
+    const inner = new THREE.Group(); g.add(inner);
+    slab.build(inner); rail.build(inner);
+    const glow = new THREE.Mesh(ASSETS.G.box, ASSETS.M.platformRune); glow.scale.set(0.9, 0.03, 0.06); glow.position.y = -0.12; glow.position.z = 0.5; inner.add(glow);
+    const glow2 = glow.clone(); glow2.position.z = -0.5; inner.add(glow2);
+    const ghostGeo = new THREE.PlaneGeometry(0.86, 0.86); ghostGeo.rotateX(-Math.PI / 2);
+    const ghost = new THREE.Mesh(ghostGeo, ASSETS.M.ghost); ghost.position.y = -0.05; g.add(ghost);
+    inner.visible = false;
+    this.group.add(g);
+    this.hidden.push({ c, r, g, inner, ghost, a: 0, order: 0 });
+  },
+  orderHidden() {
+    // Bron reser sig från land och utåt
+    const seen = new Set(), q = [];
+    for (const h of this.hidden) if (DIRS.some(([dc, dr]) => this.isLand(h.c + dc, h.r + dr))) { h.order = 0; q.push(h); seen.add(h); }
+    while (q.length) {
+      const h = q.shift();
+      for (const o of this.hidden) if (!seen.has(o) && Math.abs(o.c - h.c) + Math.abs(o.r - h.r) === 1) { o.order = h.order + 1; seen.add(o); q.push(o); }
+    }
+  },
+
+  buildPlatform(m, R, B) {
+    const g = new THREE.Group();
+    const top = new THREE.Mesh(ASSETS.G.boxTop, ASSETS.M.moss[0]); top.scale.set(0.98, 0.36, 0.98);
+    const under = new THREE.Mesh(ASSETS.G.rockCol, ASSETS.M.rock); under.position.y = -0.36; under.scale.set(0.95, 1.1, 0.95);
+    g.add(top, under);
+    for (const [dc, dr] of DIRS) {
+      const s = new THREE.Mesh(ASSETS.G.box, ASSETS.M.platformRune);
+      s.position.set(dc * 0.495, -0.18, dr * 0.495); s.scale.set(dr ? 0.6 : 0.02, 0.05, dc ? 0.6 : 0.02); g.add(s);
+    }
+    const rr = rng(55);
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(ASSETS.G.sphere, ASSETS.M.bulb); b.position.set((rr() - 0.5) * 0.7, -0.5 - rr() * 0.6, (rr() - 0.5) * 0.7); b.scale.setScalar(0.05); g.add(b);
+    }
+    const l = new THREE.Mesh(ASSETS.G.lump, ASSETS.M.mossLump); l.position.set(0.3, 0, -0.3); l.scale.set(0.16, 0.05, 0.16); g.add(l);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    this.group.add(g);
+    const a = new THREE.Vector3(m.a[0], 0, m.a[1]), b = new THREE.Vector3(m.b[0], 0, m.b[1]);
+    const p = { g, a, b, pos: a.clone(), prev: a.clone(), t: 0, travel: a.distanceTo(b) / m.speed, wait: m.wait };
+    g.position.copy(a);
+    this.platforms.push(p);
+    // ledljus: svaga ljuspunkter längs banan
+    for (let i = 1; i < 8; i++) {
+      const v = a.clone().lerp(b, i / 8);
+      B.bulb.add(v.x, -0.7 - Math.sin(i) * 0.15, v.z, 0.03, 0.03, 0.03);
+    }
+  },
+
+  buildBackdrop(R) {
+    // Avlägsna svävande öar med ruiner, bakom och vid sidan av banan
+    const { minC, maxC, minR, maxR } = this.bounds;
+    const cx = this.center.x, cz = this.center.z, rad = Math.max(maxC - minC, maxR - minR) / 2;
+    const B = this.B;
+    let placed = 0, tries = 0;
+    while (placed < 18 && tries++ < 300) {
+      const a = R() * Math.PI * 2;
+      const dx = Math.cos(a), dz = Math.sin(a);
+      if ((dx + dz) / Math.SQRT2 > -0.05) continue; // inte mellan kameran och banan
+      const d = rad + 6 + R() * 16;
+      const x = cx + dx * d, z = cz + dz * d, y = -4 - R() * 8, s = 1 + R() * 2;
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const k = 0.3 + R() * 0.35; g.scale.setScalar(k); // ortografisk kamera: avstånd syns bara genom storlek och dimma
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(s, s * 0.92, 0.5, 7), ASSETS.M.moss[Math.floor(R() * 2)]);
+      top.position.y = -0.25; top.rotation.y = R() * 3;
+      const under = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.9, s * 0.12, s * 2.2, 7), ASSETS.M.rock);
+      under.position.y = -0.5 - s * 1.1; under.rotation.y = R() * 3;
+      g.add(top, under);
+      const ruins = Math.floor(R() * 4);
+      for (let i = 0; i < ruins; i++) {
+        const h = 1 + R() * 3.5, px = (R() - 0.5) * s, pz = (R() - 0.5) * s;
+        const col = new THREE.Mesh(ASSETS.G.box, ASSETS.M.column); col.position.set(px, h / 2, pz); col.scale.set(0.45, h, 0.45); g.add(col);
+        if (R() < 0.45) {
+          const col2 = col.clone(); col2.position.x += 1.4; g.add(col2);
+          const beam = new THREE.Mesh(ASSETS.G.box, ASSETS.M.column); beam.position.set(px + 0.7, h + 0.15, pz); beam.scale.set(2.1, 0.3, 0.55); g.add(beam);
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        const b = new THREE.Mesh(ASSETS.G.sphere, ASSETS.M.bulb); const aa = R() * 6.28;
+        b.position.set(Math.cos(aa) * s * 0.8, 0.1, Math.sin(aa) * s * 0.8); b.scale.setScalar(0.08 + R() * 0.06); g.add(b);
+      }
+      if (R() < 0.5) { this.buildWaterfall(x + s * 0.7 * k, y - 0.05, z + s * 0.7 * k, 1, 1, 8, (0.4 + R() * 0.4) * k * 1.6, null, R); this.waterfalls[this.waterfalls.length - 1].mesh.material.opacity = 0.35; }
+      this.group.add(g);
+      placed++;
+    }
+  },
+
+  buildMist(R) {
+    const levels = [-3.2, -6.5, -10.5];
+    levels.forEach((y, i) => {
+      for (let k = 0; k < 3; k++) {
+        const m = new THREE.Mesh(ASSETS.G.plane, ASSETS.M.mist.clone());
+        m.material.userData.own = true;
+        m.material.opacity = 0.2 + R() * 0.2;
+        m.rotation.x = -Math.PI / 2; m.rotation.z = R() * 6;
+        const s = 14 + R() * 14; m.scale.set(s, s, 1);
+        const x = this.center.x + (R() - 0.5) * 34, z = this.center.z + (R() - 0.5) * 34;
+        m.position.set(x, y, z);
+        m.renderOrder = -1;
+        this.group.add(m);
+        this.mist.push({ m, x, z, sp: 0.15 + R() * 0.25, ph: R() * 6, i });
+      }
+    });
+  },
+
+  update(dt, t, player) {
+    // Vattenfall och pölar
+    for (const w of this.waterfalls) w.mesh.material.map.offset.y += dt * w.speed;
+    ASSETS.T.pool.offset.x += dt * 0.03; ASSETS.T.pool.offset.y += dt * 0.05;
+    for (const m of this.mist) {
+      m.m.position.x = m.x + Math.sin(t * 0.05 * m.sp + m.ph) * 4;
+      m.m.position.z = m.z + Math.cos(t * 0.04 * m.sp + m.ph) * 4;
+      m.m.rotation.z += dt * 0.01 * (m.i % 2 ? 1 : -1);
+    }
+    // Rörliga plattformar (pendlar med paus vid ändarna)
+    for (const p of this.platforms) {
+      p.prev.copy(p.pos);
+      p.t += dt;
+      const T = p.travel, W = p.wait, cyc = 2 * T + 2 * W, ph = p.t % cyc;
+      const ease = (x) => x * x * (3 - 2 * x);
+      let s;
+      if (ph < W) s = 0; else if (ph < W + T) s = ease((ph - W) / T); else if (ph < 2 * W + T) s = 1; else s = 1 - ease((ph - 2 * W - T) / T);
+      p.pos.copy(p.a).lerp(p.b, s);
+      p.g.position.set(p.pos.x, Math.sin(t * 1.3) * 0.015, p.pos.z);
+    }
+    // Block som glider
+    for (const b of this.blocks) {
+      if (b.t < 1) {
+        b.t = Math.min(1, b.t + dt / 0.28);
+        const e = 1 - Math.pow(1 - b.t, 3);
+        b.g.position.set(THREE.MathUtils.lerp(b.from[0], b.c, e), 0, THREE.MathUtils.lerp(b.from[1], b.r, e));
+      }
+      const onPlate = this.plates.some((p) => p.c === b.c && p.r === b.r) && b.t >= 1;
+      b.g.position.y = THREE.MathUtils.lerp(b.g.position.y, onPlate ? -0.05 : 0, 1 - Math.exp(-dt * 10));
+    }
+    // Tryckplattor
+    const pc = Math.round(player.pos.x), pr = Math.round(player.pos.z);
+    let allPressed = this.plates.length > 0;
+    for (const p of this.plates) {
+      const blk = this.blockAt(p.c, p.r);
+      const pressed = (blk && blk.t >= 1) || (pc === p.c && pr === p.r && !player.onPlatform);
+      if (pressed !== p.pressed) { p.pressed = pressed; AUDIO.plate(pressed); if (pressed) PARTICLES.emit(new THREE.Vector3(p.c, 0.1, p.r), { n: 18, color: 0x6ff5d6, speed: 1.2, up: 0.6, life: 0.8, size: 7 }); }
+      p.depth = THREE.MathUtils.lerp(p.depth, pressed ? 1 : 0, 1 - Math.exp(-dt * 12));
+      p.disc.position.y = 0.045 - p.depth * 0.05;
+      p.topMat.emissiveIntensity = 0.35 + p.depth * 2.2 + Math.sin(t * 3) * 0.1;
+      if (!pressed) allPressed = false;
+    }
+    // Dolda broar
+    if (this.hidden.length) {
+      const onHidden = this.hidden.some((h) => h.c === pc && h.r === pr);
+      const want = allPressed || (onHidden && this.bridgeT > 0.5);
+      if (want !== this.bridgeUp) {
+        this.bridgeUp = want; AUDIO.bridge(want);
+        if (want) { GAME.onBridgeRise(this.hidden); }
+      }
+      const maxOrder = Math.max(...this.hidden.map((h) => h.order));
+      const top = maxOrder * 0.15 + 0.5;
+      this.bridgeT = THREE.MathUtils.clamp(this.bridgeT + (want ? dt : -dt * 1.4), 0, top);
+      for (const h of this.hidden) {
+        const a = THREE.MathUtils.clamp((this.bridgeT - h.order * 0.15) / 0.5, 0, 1);
+        if (a > 0 && h.a === 0) PARTICLES.emit(new THREE.Vector3(h.c, -0.3, h.r), { n: 10, color: 0x6ff5d6, speed: 0.8, up: 0.8, life: 0.9, size: 6 });
+        h.a = a;
+        const e = 1 - Math.pow(1 - a, 3);
+        h.inner.visible = a > 0.001;
+        h.inner.position.y = (1 - e) * -1.4;
+        h.inner.scale.set(0.6 + 0.4 * e, 1, 0.6 + 0.4 * e);
+        h.inner.rotation.y = (1 - e) * 0.6;
+        h.ghost.material = ASSETS.M.ghost;
+        h.ghost.visible = a < 0.99;
+        h.ghost.scale.setScalar(0.9 + Math.sin(t * 2 + h.order) * 0.05);
+      }
+      ASSETS.M.ghost.opacity = 0.08 + Math.sin(t * 2) * 0.04;
+    }
+    // Runpelare
+    for (const p of this.pillars) {
+      if (p.lit) p.t = Math.min(1, p.t + dt / 1.2);
+      const e = p.t;
+      const flick = 0.85 + Math.sin(t * 13 + p.idx) * 0.08 + Math.sin(t * 23.7 + p.idx * 3) * 0.07;
+      p.flame.scale.set(e * flick, e * (0.9 + (1 - flick) * 2), e * flick);
+      p.flame.rotation.y = t * 2;
+      p.light.intensity = e * 7 * flick;
+      p.coalMat.emissiveIntensity = e * 2.5;
+      const hover = p.hover * (0.5 + Math.sin(t * 4) * 0.5);
+      p.runeMat.emissiveIntensity = 0.1 + hover * 0.9 + e * 1.1 + (e > 0 ? Math.sin(t * 2 + p.idx) * 0.15 * e : 0);
+    }
+    // Portal
+    if (this.portal) {
+      const P = this.portal;
+      if (P.opening) P.open = Math.min(1, P.open + dt / 2.2);
+      P.surf.uniforms.uTime.value = t;
+      P.surf.uniforms.uOpen.value = 0.07 + P.open * 0.93 + Math.sin(t * 1.5) * 0.02;
+      P.light.intensity = P.open * (6 + Math.sin(t * 3) * 0.8);
+      P.runeMat.emissiveIntensity = 0.1 + P.open * 1.2;
+      if (P.open > 0.3 && Math.random() < dt * 14) {
+        const ax = P.face[1] !== 0 ? [1, 0] : [0, 1];
+        const s = (Math.random() - 0.5) * 1.4;
+        PARTICLES.emit(new THREE.Vector3(P.c + ax[0] * s, 0.2 + Math.random() * 2.4, P.r + ax[1] * s), { n: 1, color: Math.random() < 0.5 ? 0x6ff5d6 : 0xffc070, speed: 0.15, up: 0.5, gravity: 0.3, life: 1.5, size: 6 });
+      }
+    }
+  },
+};
+
+/* =====================================================================
+   PLAYER  –  utforskaren med kappa, ryggsäck och svävande lykta
+   ===================================================================== */
+const PLAYER = (() => {
+  const std = ASSETS.std;
+  const M = {
+    coat: std(0x2b4c58, 0.85), cloak: std(0x1b3842, 0.95, { side: THREE.DoubleSide }), skin: std(0xd9a27a, 0.7),
+    hair: std(0x24170f, 0.85), leather: std(0x6a4426, 0.8), boot: std(0x2a1d14, 0.9), pants: std(0x36383a, 0.9),
+    brass: std(0x8a6a3a, 0.45, { metalness: 0.7 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0xffd8a0, emissive: 0xffa040, emissiveIntensity: 2.6, transparent: true, opacity: 0.9, roughness: 0.2 }),
+  };
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const mesh = (geo, mat, x, y, z, parent = body, cast = true) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m;
+  };
+  // Ben (pivot i höften)
+  const legGeo = new THREE.CapsuleGeometry(0.05, 0.2, 3, 6).translate(0, -0.15, 0);
+  const legs = [-1, 1].map((s) => {
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.07, 0.33, 0); body.add(pivot);
+    mesh(legGeo, M.pants, 0, 0, 0, pivot);
+    const boot = mesh(new THREE.BoxGeometry(0.09, 0.08, 0.15), M.boot, 0, -0.29, 0.02, pivot);
+    boot.castShadow = true;
+    return pivot;
+  });
+  mesh(new THREE.CylinderGeometry(0.115, 0.15, 0.3, 9), M.coat, 0, 0.5, 0);
+  mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.16, 9, 1, true), M.coat, 0, 0.32, 0).material = M.coat;
+  const belt = mesh(new THREE.TorusGeometry(0.142, 0.022, 5, 14), M.leather, 0, 0.39, 0); belt.rotation.x = Math.PI / 2;
+  // Kappa som fladdrar (pivot vid axlarna)
+  const cloakPivot = new THREE.Group(); cloakPivot.position.set(0, 0.66, -0.02); body.add(cloakPivot);
+  const cloakGeo = new THREE.CylinderGeometry(0.13, 0.25, 0.5, 12, 3, true, Math.PI * 0.32, Math.PI * 1.36).translate(0, -0.25, 0);
+  mesh(cloakGeo, M.cloak, 0, 0, 0, cloakPivot);
+  // Huvud, hår och hästsvans
+  mesh(new THREE.SphereGeometry(0.105, 12, 10), M.skin, 0, 0.77, 0.005);
+  const hair = mesh(new THREE.SphereGeometry(0.113, 12, 10), M.hair, 0, 0.795, -0.022); hair.scale.set(1, 0.95, 1);
+  const tail = mesh(new THREE.ConeGeometry(0.04, 0.2, 6), M.hair, 0, 0.7, -0.13); tail.rotation.x = Math.PI - 0.5;
+  mesh(new THREE.TorusGeometry(0.075, 0.03, 6, 12), M.cloak, 0, 0.66, 0).rotation.x = Math.PI / 2;
+  // Ryggsäck med sovrulle
+  mesh(new THREE.BoxGeometry(0.2, 0.24, 0.1), M.leather, 0, 0.52, -0.15);
+  const roll = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 8), std(0x7a6a4a, 0.9), 0, 0.67, -0.15); roll.rotation.z = Math.PI / 2;
+  // Armar
+  const armGeo = new THREE.CapsuleGeometry(0.035, 0.17, 3, 6).translate(0, -0.11, 0);
+  const armL = new THREE.Group(); armL.position.set(-0.15, 0.62, 0); body.add(armL); mesh(armGeo, M.coat, 0, 0, 0, armL);
+  const armR = new THREE.Group(); armR.position.set(0.15, 0.62, 0); body.add(armR); mesh(armGeo, M.coat, 0, 0, 0, armR, false);
+  armR.rotation.set(-0.75, 0, 0.35);
+  // Lyktan hänger i höger hand
+  const lanternPivot = new THREE.Group(); lanternPivot.position.set(0.22, 0.48, 0.17); body.add(lanternPivot);
+  const lantern = new THREE.Group(); lantern.position.y = -0.13; lanternPivot.add(lantern);
+  const handle = mesh(new THREE.TorusGeometry(0.035, 0.006, 4, 10, Math.PI), M.brass, 0, 0.1, 0, lantern, false);
+  handle.rotation.y = Math.PI / 2;
+  mesh(new THREE.CylinderGeometry(0.03, 0.065, 0.035, 6), M.metal = ASSETS.M.metal, 0, 0.075, 0, lantern, false);
+  mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.025, 6), ASSETS.M.metal, 0, -0.07, 0, lantern, false);
+  mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.11, 6), M.glass, 0, 0, 0, lantern, false);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    mesh(new THREE.BoxGeometry(0.01, 0.13, 0.01), ASSETS.M.metal, Math.cos(a) * 0.058, 0, Math.sin(a) * 0.058, lantern, false);
+  }
+  const flame = mesh(new THREE.SphereGeometry(0.022, 8, 6), ASSETS.M.flame, 0, -0.005, 0, lantern, false);
+  flame.scale.set(1, 1.5, 1);
+  const light = new THREE.PointLight(CONFIG.lantern.color, CONFIG.lantern.intensity, CONFIG.lantern.distance, 1.35);
+  light.castShadow = true;
+  light.shadow.mapSize.set(512, 512);
+  light.shadow.camera.near = 0.08; light.shadow.camera.far = 9;
+  light.shadow.bias = -0.004; light.shadow.normalBias = 0.03;
+  lantern.add(light);
+  scene.add(root);
+
+  const P = {
+    root, body, legs, armL, armR, cloakPivot, lanternPivot, lantern, light, flame,
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), facing: 0, walkPhase: 0, stepAcc: 0,
+    swing: 0, swingV: 0, swingZ: 0, swingZV: 0, onPlatform: null, y: 0, pushTimer: 0,
+    exiting: 0,
+    reset(p) {
+      this.pos.copy(p); this.vel.set(0, 0, 0); this.facing = Math.PI * 0.75; this.y = 0; this.exiting = 0;
+      root.scale.setScalar(1); root.visible = true; this.onPlatform = null;
+    },
+    lanternWorld(out) { return lantern.getWorldPosition(out); },
+    animate(dt, t, speed) {
+      const moving = speed > 0.05;
+      this.walkPhase += speed * dt * 7.5;
+      const sw = moving ? Math.sin(this.walkPhase) : 0;
+      legs[0].rotation.x = THREE.MathUtils.lerp(legs[0].rotation.x, sw * 0.65, 1 - Math.exp(-dt * 15));
+      legs[1].rotation.x = THREE.MathUtils.lerp(legs[1].rotation.x, -sw * 0.65, 1 - Math.exp(-dt * 15));
+      armL.rotation.x = THREE.MathUtils.lerp(armL.rotation.x, -sw * 0.5, 1 - Math.exp(-dt * 12));
+      const bob = moving ? Math.abs(Math.sin(this.walkPhase)) * 0.035 : Math.sin(t * 2.2) * 0.008;
+      body.position.y = bob;
+      cloakPivot.rotation.x = THREE.MathUtils.lerp(cloakPivot.rotation.x, -(speed / CONFIG.player.speed) * 0.35 - 0.05 + Math.sin(t * 3.1) * 0.03, 1 - Math.exp(-dt * 6));
+      // lyktan pendlar som ett fjädersystem
+      const target = -(speed / CONFIG.player.speed) * 0.35;
+      this.swingV += ((target - this.swing) * 40 - this.swingV * 4) * dt;
+      this.swing += this.swingV * dt;
+      this.swingZV += ((Math.sin(t * 1.7) * 0.06 + (moving ? Math.cos(this.walkPhase) * 0.12 : 0) - this.swingZ) * 30 - this.swingZV * 3) * dt;
+      this.swingZ += this.swingZV * dt;
+      lanternPivot.rotation.set(this.swing, 0, this.swingZ);
+      lanternPivot.position.y = 0.48 + Math.sin(t * 2.6) * 0.012;
+      const f = 0.9 + Math.sin(t * 17) * 0.05 + Math.sin(t * 29.3) * 0.05;
+      light.intensity = CONFIG.lantern.intensity * f;
+      flame.scale.set(f, 1.5 * f, f);
+    },
+  };
+  return P;
+})();
+
+/* =====================================================================
+   INPUT  –  tangentbord, klicka/tryck för att gå, isometrisk mappning
+   ===================================================================== */
+const INPUT = (() => {
+  const keys = new Set();
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const state = { path: null, direct: null, action: null, interactPressed: false };
+  const MAP = {
+    KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat && !MAP[e.code]) return;
+    if (MAP[e.code]) { keys.add(MAP[e.code]); state.path = null; state.direct = null; state.action = null; e.preventDefault(); }
+    if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { if (!e.repeat) GAME.onInteractKey(e.code); e.preventDefault(); }
+    if (e.code === 'KeyR' && !e.repeat) GAME.restart();
+    if (e.code === 'KeyM' && !e.repeat) UI.toggleMute();
+  });
+  window.addEventListener('keyup', (e) => { if (MAP[e.code]) keys.delete(MAP[e.code]); });
+  window.addEventListener('blur', () => keys.clear());
+
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    AUDIO.init();
+    if (GAME.state !== 'play') return;
+    ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(WORLD.pickables, true);
+    if (hits.length) {
+      const target = hits[0].object.userData.pick;
+      if (target && GAME.clickTarget(target)) return;
+    }
+    const pt = new THREE.Vector3();
+    if (!raycaster.ray.intersectPlane(ground, pt)) return;
+    GAME.walkTo(pt);
+  });
+
+  function moveVector(out) {
+    let x = 0, y = 0;
+    if (keys.has('up')) y += 1; if (keys.has('down')) y -= 1;
+    if (keys.has('right')) x += 1; if (keys.has('left')) x -= 1;
+    out.set(0, 0, 0);
+    if (!x && !y) return out;
+    // Skärmens upp/höger omräknat till världens diagonala riktningar
+    out.addScaledVector(SCREEN_RIGHT, x).addScaledVector(SCREEN_UP, y).normalize();
+    return out;
+  }
+  return { keys, state, moveVector };
+})();
+
+/* =====================================================================
+   UI  –  HUD, meddelanden, start- och vinstskärm
+   ===================================================================== */
+const UI = (() => {
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    hud: $('hud'), levelName: $('level-name'), runeIcons: $('rune-icons'), runeCount: $('rune-count'), hint: $('hint'),
+    prompt: $('prompt'), promptText: $('prompt-text'), promptKey: $('prompt-key'), toast: $('toast'),
+    start: $('screen-start'), win: $('screen-win'), winSub: $('win-sub'), winTitle: $('win-title'), winStats: $('win-stats'),
+    btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnNext: $('btn-next'), btnMute: $('btn-mute'), btnRestart: $('btn-restart'),
+    fade: $('fade'), loading: $('loading'),
+  };
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const GLYPHS = ['ᚱ', 'ᚦ', 'ᛉ', 'ᛟ', 'ᚨ'];
+  let toastTimer = 0;
+  el.hint.innerHTML = touch
+    ? '<b>Tryck</b> för att gå · <b>tryck på en pelare</b> för att tända den · <b>↺</b> börja om'
+    : '<b>WASD</b>/pilar: gå · <b>klick</b>: gå hit · <b>E</b>/<b>Space</b>: tänd/skjut · <b>R</b>: börja om · <b>M</b>: ljud';
+  el.btnMute.addEventListener('click', () => toggleMute());
+  el.btnRestart.addEventListener('click', () => GAME.restart());
+  el.prompt.addEventListener('pointerdown', (e) => { e.stopPropagation(); GAME.interact(); });
+  function toggleMute() { AUDIO.init(); const m = AUDIO.toggleMute(); el.btnMute.textContent = m ? '×' : '♪'; el.btnMute.style.opacity = m ? 0.6 : 1; }
+
+  return {
+    el, touch, toggleMute,
+    setLevel(i, total, name) {
+      el.levelName.textContent = `Bana ${i + 1} · ${name}`;
+      el.runeIcons.innerHTML = '';
+      for (let k = 0; k < total; k++) {
+        const d = document.createElement('div'); d.className = 'rune-icon'; d.textContent = GLYPHS[k % GLYPHS.length]; el.runeIcons.appendChild(d);
+      }
+      this.setRunes(0, total);
+    },
+    setRunes(n, total) {
+      el.runeCount.textContent = `${n}/${total}`;
+      [...el.runeIcons.children].forEach((d, k) => d.classList.toggle('lit', k < n));
+    },
+    toast(text, sub = '', ms = 3600) {
+      el.toast.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
+      el.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
+    },
+    prompt(worldPos, text) {
+      if (!worldPos) { el.prompt.classList.add('hidden'); return; }
+      const v = worldPos.clone().project(camera);
+      el.prompt.style.left = ((v.x + 1) / 2) * window.innerWidth + 'px';
+      el.prompt.style.top = ((1 - v.y) / 2) * window.innerHeight + 'px';
+      el.promptText.textContent = text;
+      el.promptKey.textContent = touch ? '✦' : 'E';
+      el.prompt.classList.remove('hidden');
+    },
+    show(name, on) { el[name].classList.toggle('hidden', !on); },
+    fade(on) { el.fade.classList.toggle('on', on); },
+  };
+})();
+
+/* =====================================================================
+   GAME  –  spelets tillstånd, interaktion och banövergångar
+   ===================================================================== */
+const GAME = {
+  state: 'title', levelIndex: 0, litCount: 0, levelTime: 0, steps: 0, focus: null, bridgeShown: false,
+  interactTarget: null, timers: [],
+  after(sec, fn) { this.timers.push({ at: this.time + sec, fn }); },
+  runTimers() {
+    const due = this.timers.filter((x) => x.at <= this.time);
+    if (!due.length) return;
+    this.timers = this.timers.filter((x) => x.at > this.time);
+    due.forEach((x) => x.fn());
+  },
+
+  load(i) {
+    this.levelIndex = i;
+    WORLD.build(i);
+    PLAYER.reset(WORLD.start);
+    PARTICLES.clear();
+    INPUT.state.path = null; INPUT.state.direct = null; INPUT.state.action = null;
+    this.litCount = 0; this.levelTime = 0; this.steps = 0; this.focus = null; this.bridgeShown = false; this.timers = [];
+    EMBERS.length = 0;
+    UI.setLevel(i, WORLD.pillars.length, WORLD.level.name);
+    camTarget.copy(PLAYER.pos);
+    try { localStorage.setItem(CONFIG.saveKey, String(i)); } catch (e) { /* privat läge */ }
+  },
+  begin(i) {
+    AUDIO.init();
+    UI.show('start', false); UI.show('win', false); UI.show('hud', true);
+    this.load(i);
+    this.state = 'play';
+    UI.fade(false);
+    const L = WORLD.level;
+    setTimeout(() => UI.toast(L.hint, L.sub, 5200), 500);
+  },
+  restart() {
+    if (this.state !== 'play') return;
+    AUDIO.ui();
+    this.load(this.levelIndex);
+    UI.toast('Banan börjar om', '', 1500);
+  },
+
+  // ---- Interaktion ----
+  findInteractable() {
+    const p = PLAYER.pos;
+    let best = null, bestD = 1e9;
+    for (const pl of WORLD.pillars) {
+      if (pl.lit || pl.igniting) continue;
+      const d = Math.hypot(pl.c - p.x, pl.r - p.z);
+      if (d < CONFIG.player.interactRange && d < bestD) { best = { kind: 'pillar', obj: pl }; bestD = d; }
+    }
+    if (!best) {
+      for (const b of WORLD.blocks) {
+        if (b.t < 1) continue;
+        const dx = b.c - p.x, dz = b.r - p.z;
+        let dir = null;
+        if (Math.abs(dz) < 0.42 && Math.abs(dx) > 0.5 && Math.abs(dx) < 1.15) dir = [Math.sign(dx), 0];
+        else if (Math.abs(dx) < 0.42 && Math.abs(dz) > 0.5 && Math.abs(dz) < 1.15) dir = [0, Math.sign(dz)];
+        if (!dir) continue;
+        const d = Math.hypot(dx, dz);
+        if (d < bestD && WORLD.canReceiveBlock(b.c + dir[0], b.r + dir[1])) { best = { kind: 'block', obj: b, dir }; bestD = d; }
+      }
+    }
+    return best;
+  },
+  onInteractKey() {
+    if (this.state === 'win') { UI.el.btnNext.click(); return; }
+    if (this.state === 'title') { UI.el.btnStart.click(); return; }
+    this.interact();
+  },
+  interact() {
+    if (this.state !== 'play') return false;
+    const it = this.findInteractable();
+    if (!it) return false;
+    if (it.kind === 'pillar') this.ignite(it.obj);
+    else if (it.kind === 'block') this.push(it.obj, it.dir);
+    return true;
+  },
+  ignite(pl) {
+    pl.igniting = true;
+    AUDIO.ember();
+    const from = PLAYER.lanternWorld(new THREE.Vector3());
+    const to = new THREE.Vector3(pl.c, 2.55, pl.r);
+    EMBERS.push({ from, to, t: 0, pl });
+  },
+  onIgnited(pl) {
+    pl.lit = true; pl.igniting = false;
+    this.litCount++;
+    AUDIO.ignite(pl.idx);
+    PARTICLES.emit(new THREE.Vector3(pl.c, 2.5, pl.r), { n: 40, color: 0xffa040, speed: 1.8, up: 1.6, life: 1.2, size: 9, gravity: -1 });
+    PARTICLES.emit(new THREE.Vector3(pl.c, 1.2, pl.r), { n: 20, color: 0xffd080, speed: 0.6, up: 0.5, life: 1.4, size: 6, spread: 0.6, gravity: 0.2 });
+    UI.setRunes(this.litCount, WORLD.pillars.length);
+    if (this.litCount === WORLD.pillars.length) {
+      this.after(0.9, () => this.openPortal());
+    } else {
+      const left = WORLD.pillars.length - this.litCount;
+      UI.toast(`Runpelaren brinner`, `${left} kvar att tända`, 2200);
+    }
+  },
+  openPortal() {
+    const P = WORLD.portal;
+    if (!P || P.opening) return;
+    P.opening = true;
+    AUDIO.portal();
+    UI.toast('Portalen har vaknat', 'Gå in i ljuset för att fortsätta', 4000);
+    this.focus = { pos: new THREE.Vector3(P.c, 0, P.r), until: this.time + 2.6 };
+    PARTICLES.emit(new THREE.Vector3(P.c, 1.4, P.r), { n: 60, color: 0x6ff5d6, speed: 2.2, up: 1, life: 1.6, size: 9, gravity: -0.3 });
+  },
+  onBridgeRise(tiles) {
+    if (this.bridgeShown) return;
+    this.bridgeShown = true;
+    const mid = new THREE.Vector3();
+    tiles.forEach((h) => mid.add(new THREE.Vector3(h.c, 0, h.r)));
+    mid.divideScalar(tiles.length);
+    this.focus = { pos: mid, until: this.time + 1.8 };
+    UI.toast('En bro reser sig ur dimman', '', 2600);
+  },
+  push(b, dir) {
+    const nc = b.c + dir[0], nr = b.r + dir[1];
+    if (!WORLD.canReceiveBlock(nc, nr)) { AUDIO.bump(); return false; }
+    b.from = [b.c, b.r]; b.c = nc; b.r = nr; b.t = 0;
+    AUDIO.push();
+    PARTICLES.emit(new THREE.Vector3(b.from[0], 0.05, b.from[1]), { n: 12, color: 0xa0b0a8, speed: 0.8, up: 0.3, life: 0.6, size: 6, intensity: 0.5 });
+    PLAYER.facing = Math.atan2(dir[0], dir[1]);
+    return true;
+  },
+
+  // ---- Klicka för att gå ----
+  walkTo(pt, action = null) {
+    const S = INPUT.state;
+    S.action = action;
+    const from = [Math.round(PLAYER.pos.x), Math.round(PLAYER.pos.z)];
+    const to = [Math.round(pt.x), Math.round(pt.z)];
+    const path = WORLD.isWalkableCell(...from) ? WORLD.findPath(from, to) : null;
+    if (path) { S.path = path.slice(1).map(([c, r]) => new THREE.Vector3(c, 0, r)); S.direct = null; }
+    else { S.path = null; S.direct = pt.clone(); S.directTime = 0; }
+    CLICKFX.show(path ? new THREE.Vector3(to[0], 0, to[1]) : pt);
+    return true;
+  },
+  clickTarget(target) {
+    if (target.kind === 'pillar') {
+      if (target.lit || target.igniting) return false;
+      if (Math.hypot(target.c - PLAYER.pos.x, target.r - PLAYER.pos.z) < CONFIG.player.interactRange) { this.ignite(target); return true; }
+      const from = [Math.round(PLAYER.pos.x), Math.round(PLAYER.pos.z)];
+      let best = null;
+      for (const [dc, dr] of DIRS) {
+        const c = target.c + dc, r = target.r + dr;
+        if (!WORLD.isWalkableCell(c, r)) continue;
+        const path = WORLD.isWalkableCell(...from) ? WORLD.findPath(from, [c, r]) : null;
+        if (path && (!best || path.length < best.length)) best = path;
+      }
+      if (!best) return false;
+      const end = best[best.length - 1];
+      this.walkTo(new THREE.Vector3(end[0], 0, end[1]), { kind: 'pillar', obj: target });
+      return true;
+    }
+    if (target.kind === 'block') {
+      const from = [Math.round(PLAYER.pos.x), Math.round(PLAYER.pos.z)];
+      let best = null, bestDir = null;
+      for (const [dc, dr] of DIRS) {
+        const sc = target.c - dc, sr = target.r - dr;
+        if (!WORLD.isWalkableCell(sc, sr) || !WORLD.canReceiveBlock(target.c + dc, target.r + dr)) continue;
+        const path = WORLD.isWalkableCell(...from) ? WORLD.findPath(from, [sc, sr]) : null;
+        if (path && (!best || path.length < best.length)) { best = path; bestDir = [dc, dr]; }
+      }
+      if (!best) { AUDIO.bump(); return true; }
+      const end = best[best.length - 1];
+      if (best.length === 1) { this.push(target, bestDir); return true; }
+      this.walkTo(new THREE.Vector3(end[0], 0, end[1]), { kind: 'block', obj: target, dir: bestDir });
+      return true;
+    }
+    return false;
+  },
+  runAction(a) {
+    if (a.kind === 'pillar' && !a.obj.lit && !a.obj.igniting) this.ignite(a.obj);
+    if (a.kind === 'block' && a.obj.t >= 1) this.push(a.obj, a.dir);
+  },
+
+  // ---- Rörelse och kollision ----
+  updatePlayer(dt) {
+    const P = PLAYER, S = INPUT.state, speed = CONFIG.player.speed;
+    // följ med plattformen man står på
+    const plat = WORLD.platformAt(P.pos.x, P.pos.z);
+    const onLand = WORLD.isWalkableCell(Math.round(P.pos.x), Math.round(P.pos.z));
+    P.onPlatform = plat && !onLand ? plat : null;
+    if (P.onPlatform) { P.pos.x += plat.pos.x - plat.prev.x; P.pos.z += plat.pos.z - plat.prev.z; }
+
+    const dir = INPUT.moveVector(new THREE.Vector3());
+    if (dir.lengthSq() === 0 && S.path && S.path.length) {
+      const wp = S.path[0];
+      const d = new THREE.Vector3(wp.x - P.pos.x, 0, wp.z - P.pos.z);
+      if (d.length() < 0.08) { S.path.shift(); if (!S.path.length) { S.path = null; if (S.action) { const a = S.action; S.action = null; this.runAction(a); } } }
+      else dir.copy(d.normalize());
+    } else if (dir.lengthSq() === 0 && S.direct) {
+      const d = new THREE.Vector3(S.direct.x - P.pos.x, 0, S.direct.z - P.pos.z);
+      S.directTime += dt;
+      if (d.length() < 0.1 || S.directTime > 6) S.direct = null; else dir.copy(d.normalize());
+    }
+    const want = dir.clone().multiplyScalar(speed);
+    P.vel.lerp(want, 1 - Math.exp(-dt * 14));
+    if (dir.lengthSq() === 0 && P.vel.lengthSq() < 0.01) P.vel.set(0, 0, 0);
+
+    const before = P.pos.clone();
+    let blockedX = 0, blockedZ = 0;
+    const nx = P.pos.x + P.vel.x * dt;
+    if (WORLD.canStand(nx, P.pos.z)) P.pos.x = nx; else blockedX = Math.sign(P.vel.x);
+    const nz = P.pos.z + P.vel.z * dt;
+    if (WORLD.canStand(P.pos.x, nz)) P.pos.z = nz; else blockedZ = Math.sign(P.vel.z);
+
+    // Gå in i ett block för att skjuta det
+    let pushing = false;
+    if (dir.lengthSq() > 0) {
+      const r = CONFIG.player.radius;
+      const tryAxis = (bx, bz, comp) => {
+        if (!comp || Math.abs(comp) < 0.4) return;
+        const c = Math.round(P.pos.x + bx * (r + 0.1)), rr = Math.round(P.pos.z + bz * (r + 0.1));
+        const b = WORLD.blockAt(c, rr);
+        if (!b || b.t < 1) return;
+        const perp = bx ? Math.abs(before.z - b.r) : Math.abs(before.x - b.c);
+        if (perp > 0.45) return;
+        pushing = true;
+        // håll spelaren mitt för blocket i stället för att glida av det (diagonal styrning)
+        const step = dt * 2;
+        if (bx) { const z = before.z + THREE.MathUtils.clamp(b.r - before.z, -step, step); if (WORLD.canStand(P.pos.x, z)) P.pos.z = z; }
+        else { const x = before.x + THREE.MathUtils.clamp(b.c - before.x, -step, step); if (WORLD.canStand(x, P.pos.z)) P.pos.x = x; }
+        P.pushTimer += dt;
+        if (P.pushTimer > 0.2) { P.pushTimer = 0; this.push(b, [bx, bz]); }
+      };
+      if (blockedX) tryAxis(blockedX, 0, dir.x);
+      if (blockedZ) tryAxis(0, blockedZ, dir.z);
+      // Fastnar man mot kanten vid klick-gång: ge upp
+      if (S.direct && (blockedX || blockedZ) && P.pos.distanceTo(before) < 0.002) S.direct = null;
+    }
+    if (!pushing) P.pushTimer = 0;
+    // klick-gång som inte kommer framåt avbryts
+    if ((S.path || S.direct) && !pushing && P.pos.distanceTo(before) < 0.001) {
+      S.stuck = (S.stuck || 0) + dt;
+      if (S.stuck > 0.4) { S.path = null; S.direct = null; S.action = null; S.stuck = 0; }
+    } else S.stuck = 0;
+
+    const moved = Math.hypot(P.pos.x - before.x, P.pos.z - before.z) - (P.onPlatform ? 0 : 0);
+    const actual = moved / Math.max(dt, 1e-4);
+    if (dir.lengthSq() > 0 && actual > 0.2) {
+      const targetAng = Math.atan2(dir.x, dir.z);
+      let diff = targetAng - P.facing; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      P.facing += diff * (1 - Math.exp(-dt * 12));
+    }
+    const ch = WORLD.ch(Math.round(P.pos.x), Math.round(P.pos.z));
+    const onWater = ch === 'w' && !P.onPlatform;
+    P.stepAcc += moved;
+    if (P.stepAcc > 0.42) {
+      P.stepAcc = 0; this.steps++;
+      AUDIO.step(onWater);
+      if (onWater) PARTICLES.emit(new THREE.Vector3(P.pos.x, -0.04, P.pos.z), { n: 6, color: 0xbff8f0, speed: 0.6, up: 0.9, life: 0.5, size: 5, gravity: -3, intensity: 0.9 });
+    }
+    P.y = THREE.MathUtils.lerp(P.y, onWater ? -0.07 : 0, 1 - Math.exp(-dt * 10));
+    P.root.position.set(P.pos.x, P.y + (P.onPlatform ? P.onPlatform.g.position.y : 0), P.pos.z);
+    P.root.rotation.y = P.facing;
+    P.animate(dt, this.time, Math.min(actual, CONFIG.player.speed));
+
+    // Portalen
+    const Pt = WORLD.portal;
+    if (Pt && Pt.open > 0.6 && Math.hypot(P.pos.x - Pt.c, P.pos.z - Pt.r) < 0.5) this.enterPortal();
+  },
+
+  enterPortal() {
+    this.state = 'exit';
+    PLAYER.exiting = 0.0001;
+    AUDIO.enter();
+    PARTICLES.emit(new THREE.Vector3(PLAYER.pos.x, 0.6, PLAYER.pos.z), { n: 70, color: 0x9ffff0, speed: 1.6, up: 2, life: 1.6, size: 9, gravity: 0.5 });
+    INPUT.state.path = null;
+    UI.prompt(null);
+    this.after(0.9, () => UI.fade(true));
+    this.after(1.9, () => this.showWin());
+  },
+  showWin() {
+    this.state = 'win';
+    const last = this.levelIndex === CONFIG.levels.length - 1;
+    const secs = Math.round(this.levelTime);
+    const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    UI.el.winSub.textContent = last ? 'Alla banor klarade' : `Bana ${this.levelIndex + 1} klarad`;
+    UI.el.winTitle.textContent = last ? 'Ljuset är återställt' : 'Portalen bär dig vidare';
+    UI.el.winStats.textContent = `Tid ${time} · ${this.steps} steg · ${WORLD.pillars.length} runpelare tända`;
+    UI.el.btnNext.textContent = last ? 'Spela igen' : 'Nästa bana';
+    UI.show('hud', false);
+    UI.show('win', true);
+    UI.fade(false);
+    if (last) { try { localStorage.removeItem(CONFIG.saveKey); } catch (e) { /* ignorera */ } }
+  },
+  next() {
+    const last = this.levelIndex === CONFIG.levels.length - 1;
+    AUDIO.ui();
+    this.begin(last ? 0 : this.levelIndex + 1);
+  },
+  time: 0,
+};
+
+// Glöd som flyger från lyktan till pelaren
+const EMBERS = [];
+const emberMesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd28a }));
+emberMesh.visible = false; scene.add(emberMesh);
+
+// Markering där man klickade, och ring vid närliggande interaktiva objekt
+const CLICKFX = (() => {
+  const m = new THREE.Mesh(ASSETS.G.ring, ASSETS.M.clickRing.clone()); m.visible = false; scene.add(m);
+  let t = 1;
+  return {
+    show(p) { m.position.set(p.x, 0.03, p.z); t = 0; m.visible = true; },
+    update(dt) { if (t >= 1) { m.visible = false; return; } t = Math.min(1, t + dt / 0.6); m.scale.setScalar(0.5 + t * 0.6); m.material.opacity = (1 - t) * 0.8; },
+  };
+})();
+const focusRing = new THREE.Mesh(ASSETS.G.ring, ASSETS.M.ring); focusRing.visible = false; scene.add(focusRing);
+
+/* =====================================================================
+   LOOP  –  klampad dt, uppdatering av allt och mjuk kameraföljning
+   ===================================================================== */
+const clock = new THREE.Clock();
+const tmpV = new THREE.Vector3();
+
+function updateEmbers(dt) {
+  emberMesh.visible = false;
+  for (let i = EMBERS.length - 1; i >= 0; i--) {
+    const e = EMBERS[i];
+    e.t = Math.min(1, e.t + dt / 0.65);
+    const k = e.t, mid = e.from.clone().lerp(e.to, 0.5); mid.y += 1.2;
+    const a = e.from.clone().lerp(mid, k), b = mid.clone().lerp(e.to, k);
+    const p = a.lerp(b, k);
+    emberMesh.position.copy(p); emberMesh.visible = true;
+    if (Math.random() < 0.8) PARTICLES.emit(p, { n: 1, color: 0xffa040, speed: 0.1, up: 0.1, life: 0.5, size: 7, gravity: 0 });
+    if (e.t >= 1) { EMBERS.splice(i, 1); GAME.onIgnited(e.pl); }
+  }
+}
+
+function updateCamera(dt) {
+  const goal = tmpV.copy(PLAYER.pos);
+  if (GAME.focus) { if (GAME.time < GAME.focus.until) goal.copy(GAME.focus.pos); else GAME.focus = null; }
+  goal.y = 0.4;
+  camTarget.lerp(goal, 1 - Math.exp(-dt * (GAME.focus ? 2.2 : CONFIG.camera.follow)));
+  camera.position.copy(camTarget).addScaledVector(ISO_DIR, CONFIG.camera.distance);
+  camera.lookAt(camTarget);
+  sunset.target.position.copy(camTarget); sunset.position.copy(camTarget).add(new THREE.Vector3(12, 7, -7));
+  moon.target.position.copy(camTarget); moon.position.copy(camTarget).add(new THREE.Vector3(-7, 13, 9));
+}
+
+function updateFeedback(t) {
+  if (GAME.state !== 'play') { focusRing.visible = false; UI.prompt(null); return; }
+  const it = GAME.findInteractable();
+  for (const p of WORLD.pillars) p.hover = THREE.MathUtils.lerp(p.hover, it && it.obj === p ? 1 : 0, 0.15);
+  if (!it) { focusRing.visible = false; UI.prompt(null); GAME.interactTarget = null; return; }
+  const o = it.obj;
+  focusRing.visible = true;
+  focusRing.position.set(o.c, 0.02, o.r);
+  focusRing.scale.setScalar(1.15 + Math.sin(t * 4) * 0.08);
+  focusRing.material.opacity = 0.45 + Math.sin(t * 4) * 0.2;
+  if (it.kind === 'pillar') UI.prompt(new THREE.Vector3(o.c, 2.9, o.r), 'Tänd runpelaren');
+  else UI.prompt(new THREE.Vector3(o.c, 1.25, o.r), 'Skjut blocket');
+  GAME.interactTarget = it;
+}
+
+function updateWaterSound() {
+  let best = 1e9;
+  for (const w of WORLD.waterfalls) best = Math.min(best, Math.hypot(w.x - PLAYER.pos.x, w.z - PLAYER.pos.z));
+  AUDIO.water(THREE.MathUtils.clamp(1 - (best - 1) / 6, 0, 1));
+}
+
+let frame = 0;
+function tick(dt) {
+  GAME.time += dt;
+  GAME.runTimers();
+  const t = GAME.time;
+  if (GAME.state === 'play') { GAME.levelTime += dt; GAME.updatePlayer(dt); }
+  else if (GAME.state === 'exit') {
+    PLAYER.exiting = Math.min(1, PLAYER.exiting + dt / 1.2);
+    const e = PLAYER.exiting;
+    PLAYER.root.position.y = e * e * 1.6;
+    PLAYER.root.rotation.y += dt * (2 + e * 10);
+    PLAYER.root.scale.setScalar(Math.max(0.01, 1 - e * e));
+    PLAYER.animate(dt, t, 0);
+  } else {
+    PLAYER.animate(dt, t, 0);
+  }
+  WORLD.update(dt, t, PLAYER);
+  updateEmbers(dt);
+  PARTICLES.update(dt, t, camTarget);
+  CLICKFX.update(dt);
+  updateFeedback(t);
+  updateCamera(dt);
+  if (frame++ % 10 === 0) updateWaterSound();
+}
+function loop() {
+  requestAnimationFrame(loop);
+  tick(Math.min(clock.getDelta(), CONFIG.dtMax)); // klampad dt: samma rörelse oavsett bildfrekvens
+  composer.render();
+}
+
+/* =====================================================================
+   Start
+   ===================================================================== */
+window.addEventListener('resize', resize);
+resize();
+let saved = 0;
+try { saved = parseInt(localStorage.getItem(CONFIG.saveKey) || '0', 10) || 0; } catch (e) { saved = 0; }
+saved = THREE.MathUtils.clamp(saved, 0, CONFIG.levels.length - 1);
+GAME.load(saved); // visa banan bakom titelskärmen
+UI.el.btnStart.addEventListener('click', () => GAME.begin(0));
+if (saved > 0) {
+  UI.el.btnContinue.textContent = `Fortsätt (bana ${saved + 1})`;
+  UI.show('btnContinue', true);
+  UI.el.btnContinue.addEventListener('click', () => GAME.begin(saved));
+}
+UI.el.btnNext.addEventListener('click', () => { if (GAME.state === 'win') GAME.next(); });
+UI.show('start', true);
+UI.el.loading.classList.add('hidden');
+window.__lyktBooted = true;
+loop();
+
+// Litet felsöknings-API för automatiska tester
+window.__lykt = { GAME, WORLD, PLAYER, INPUT, CONFIG, camera, renderer, THREE, step(n, dt = 1 / 30) { for (let i = 0; i < n; i++) tick(dt); } };
+</script>
+</body>
+</html>
