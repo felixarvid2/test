@@ -11,6 +11,7 @@ Repot heter `test`, men fungerar mer som en verkstad: här byggs idéer klart, t
 | [Rune](rune/) | Ett runbaserat roguelike med 150 reliker, mönster och kombinationer. | Öppna `rune/index.html` i webbläsaren. |
 | [Tiny Dungeon](tiny-dungeon/) | En pixlig roguelite auto-battler för webben, byggd för YouTube Playables. | `npm install` och `npm run dev` i mappen. |
 | [Dungeon Dice Deluxe](Dungeondice.html) | Ett tärningsspel i en enda HTML-fil. | Öppna filen i webbläsaren. |
+| [Lyktbäraren](lyktbararen/) | Ett isometriskt 3D-pussel om att tända runpelare på svävande ruiner. | Öppna `lyktbararen/index.html` i webbläsaren. |
 
 ## Verktyg
 
