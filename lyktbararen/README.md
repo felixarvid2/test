@@ -35,6 +35,7 @@ Framsteg sparas i webbläsaren (localStorage). Startskärmen har knappen **Forts
 | Gå in i ett block | Knuffar blocket. |
 | R | Börja om banan. |
 | M | Ljud av/på. |
+| N | Musik av/på. |
 
 På pekskärm trycker du på pratbubblan för att utföra åtgärden.
 
@@ -45,7 +46,7 @@ En `<script type="module">` delad i avsnitt:
 | Avsnitt | Innehåll |
 |---|---|
 | CONFIG | Konstanter, palett och nivåkartorna som 2D-strängmatriser |
-| AUDIO | Syntetiserade ljud (Web Audio) |
+| AUDIO | Syntetiserade ljud och generativ musik (Web Audio). Musiken får fler lager för varje tänd runpelare. |
 | ASSETS | Canvas-texturer: sprucken sten, mossa, berg, runristningar (med emissiva kartor), vatten, moln och himmel |
 | WORLD | Nivågeneratorn: öar, broar, vattenfall, pelare, portal, plattor, block, dolda broar, rörliga plattformar, fjärran öar och dimma |
 | PLAYER | Utforskaren med kappa, ryggsäck och pendlande lykta (med skuggor) |

@@ -79,6 +79,7 @@
   <div id="hud-runes" aria-label="Tända runpelare"><div id="rune-icons"></div><div id="rune-count">0/3</div></div>
   <div id="hud-buttons">
     <button class="icon-btn" id="btn-restart" title="Börja om banan (R)" aria-label="Börja om banan">↺</button>
+    <button class="icon-btn" id="btn-music" title="Musik av/på (N)" aria-label="Musik av eller på">♫</button>
     <button class="icon-btn" id="btn-mute" title="Ljud av/på (M)" aria-label="Ljud av eller på">♪</button>
   </div>
   <div id="hint"></div>
@@ -95,7 +96,7 @@
     <button class="btn secondary hidden" id="btn-continue">Fortsätt</button>
     <div class="controls">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / pilar: gå &nbsp;·&nbsp; klick: gå hit<br>
-      <kbd>E</kbd> / <kbd>Space</kbd>: tänd pelare, skjut block &nbsp;·&nbsp; <kbd>R</kbd>: börja om &nbsp;·&nbsp; <kbd>M</kbd>: ljud
+      <kbd>E</kbd> / <kbd>Space</kbd>: tänd pelare, skjut block &nbsp;·&nbsp; <kbd>R</kbd>: börja om &nbsp;·&nbsp; <kbd>M</kbd>: ljud &nbsp;·&nbsp; <kbd>N</kbd>: musik
     </div>
   </div>
 </div>
@@ -236,6 +237,7 @@ const CONFIG = {
    ===================================================================== */
 const AUDIO = (() => {
   let ctx = null, master, bus, revSend, noiseBuf, waterGain, muted = false;
+  let musicGain = null, delaySend = null, musicOn = true, intensity = 0, targetIntensity = 0;
   const PENTA = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 
   function impulse(seconds, decay) {
@@ -269,6 +271,129 @@ const AUDIO = (() => {
     const nd = noiseBuf.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     startAmbient();
+    startMusic();
+  }
+
+  /* ---- Stämningsfull generativ musik ----
+     Am9 – Fmaj7 – Cadd9 – Em7 i långsamt tempo. Lager byggs på efter hand:
+     stråkmatta och bas hela tiden, harpa tätare för varje tänd pelare,
+     flöjtmelodi från första pelaren och ett högt glitter när portalen vaknar. */
+  const BEAT = 0.95;
+  const CHORDS = [
+    { bass: 45, pad: [57, 60, 64, 71] },
+    { bass: 41, pad: [53, 57, 60, 64] },
+    { bass: 48, pad: [55, 60, 62, 64] },
+    { bass: 40, pad: [55, 59, 62, 67] },
+  ];
+  const SCALE = [69, 71, 72, 74, 76, 79, 81, 83, 84];
+  const ARP = [0, 1, 2, 3, 4, 3, 2, 1];
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  let nextTime = 0, step = 0, melodyIdx = 3;
+
+  function startMusic() {
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0;
+    musicGain.gain.linearRampToValueAtTime(musicOn ? 1 : 0, ctx.currentTime + 6);
+    musicGain.connect(bus);
+    const mRev = ctx.createGain(); mRev.gain.value = 0.9; musicGain.connect(mRev); mRev.connect(revSend);
+    // eko för harpan: fördröjning med filtrerad återkoppling
+    const delay = ctx.createDelay(2); delay.delayTime.value = BEAT * 0.75;
+    const fb = ctx.createGain(); fb.gain.value = 0.38;
+    const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2200;
+    const wet = ctx.createGain(); wet.gain.value = 0.32;
+    delaySend = ctx.createGain();
+    delaySend.connect(delay); delay.connect(dlp); dlp.connect(fb); fb.connect(delay); dlp.connect(wet); wet.connect(musicGain);
+    nextTime = ctx.currentTime + 0.3;
+    setInterval(schedule, 120);
+  }
+
+  function voice(dest, t, dur, attack, release, peak) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.setValueAtTime(peak, t + Math.max(attack, dur - release));
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    g.connect(dest);
+    return g;
+  }
+
+  function pad(ch, t, dur) {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6;
+    lp.frequency.setValueAtTime(500 + intensity * 900, t);
+    lp.frequency.linearRampToValueAtTime(800 + intensity * 1300, t + dur * 0.5);
+    lp.frequency.linearRampToValueAtTime(500 + intensity * 900, t + dur + 3);
+    lp.connect(musicGain);
+    const g = voice(lp, t, dur + 3, 2.8, 3.2, 0.012);
+    for (const n of ch.pad) for (const d of [-7, 7]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.value = mtof(n); o.detune.value = d + (Math.random() - 0.5) * 4;
+      o.connect(g); o.start(t); o.stop(t + dur + 3.1);
+    }
+  }
+
+  function bass(m, t, dur) {
+    const g = voice(musicGain, t, dur + 1.5, 1.2, 2, 0.07);
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = mtof(m - 12);
+    const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = mtof(m);
+    const g2 = ctx.createGain(); g2.gain.value = 0.25;
+    o.connect(g); o2.connect(g2); g2.connect(g);
+    o.start(t); o2.start(t); o.stop(t + dur + 1.6); o2.stop(t + dur + 1.6);
+  }
+
+  function pluck(m, t, vel) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05 * vel, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+    g.connect(lp); lp.connect(musicGain); lp.connect(delaySend);
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = mtof(m);
+    const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = mtof(m) * 2.002;
+    const g2 = ctx.createGain(); g2.gain.value = 0.3;
+    o.connect(g); o2.connect(g2); g2.connect(g);
+    o.start(t); o2.start(t); o.stop(t + 2.3); o2.stop(t + 2.3);
+  }
+
+  function flute(m, t, dur) {
+    const g = voice(musicGain, t, dur, 0.45, Math.min(1.2, dur * 0.5), 0.028);
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = mtof(m);
+    const vib = ctx.createOscillator(); vib.frequency.value = 4.8;
+    const vg = ctx.createGain(); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(mtof(m) * 0.004, t + dur * 0.6);
+    vib.connect(vg); vg.connect(o.frequency);
+    const breath = ctx.createOscillator(); breath.type = 'triangle'; breath.frequency.value = mtof(m);
+    const bg = ctx.createGain(); bg.gain.value = 0.18;
+    o.connect(g); breath.connect(bg); bg.connect(g);
+    for (const x of [o, vib, breath]) { x.start(t); x.stop(t + dur + 0.1); }
+  }
+
+  function schedule() {
+    if (!ctx || ctx.state !== 'running') return;
+    if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
+    while (nextTime < ctx.currentTime + 0.5) {
+      intensity += (targetIntensity - intensity) * 0.08;
+      playStep(step, nextTime);
+      nextTime += BEAT / 2;
+      step++;
+    }
+  }
+
+  function playStep(i, t) {
+    const inChord = i % 16, ch = CHORDS[Math.floor(i / 16) % CHORDS.length];
+    const chordLen = 16 * BEAT / 2;
+    if (inChord === 0) { pad(ch, t, chordLen); bass(ch.bass, t, chordLen); }
+    // harpa: gles i början, tätare för varje tänd pelare
+    const notes = ch.pad.concat(ch.pad.map((n) => n + 12));
+    const pArp = 0.2 + intensity * 0.65;
+    if ((inChord % 2 === 0 || intensity > 0.3) && Math.random() < pArp) {
+      pluck(notes[ARP[inChord % 8] + (inChord >= 8 ? 1 : 0)] + (intensity > 0.6 && inChord % 4 === 2 ? 12 : 0), t, 0.6 + Math.random() * 0.4);
+    }
+    // flöjt: långsam slumpvandring i A-moll pentatonik
+    if (intensity > 0.25 && inChord % 4 === 0 && Math.random() < 0.3 + intensity * 0.3) {
+      melodyIdx = Math.max(0, Math.min(SCALE.length - 1, melodyIdx + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)]));
+      flute(SCALE[melodyIdx], t, BEAT * (Math.random() < 0.5 ? 2 : 3));
+    }
+    // glitter när portalen är vaken
+    if (intensity > 0.9 && Math.random() < 0.22) pluck(SCALE[Math.floor(Math.random() * SCALE.length)] + 12, t + BEAT / 4, 0.35);
   }
 
   function env(g, t0, peak, attack, release) {
@@ -326,8 +451,8 @@ const AUDIO = (() => {
     const l2g = ctx.createGain(); l2g.gain.value = 260; lfo2.connect(l2g); l2g.connect(bp.frequency); lfo2.start();
     // Vattenfallsbrus, styrs av avståndet till närmaste vattenfall
     const water = ctx.createBufferSource(); water.buffer = noiseBuf; water.loop = true; water.playbackRate.value = 0.7;
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
-    const wlp = ctx.createBiquadFilter(); wlp.type = 'lowpass'; wlp.frequency.value = 4200;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1100;
+    const wlp = ctx.createBiquadFilter(); wlp.type = 'lowpass'; wlp.frequency.value = 3200;
     waterGain = ctx.createGain(); waterGain.gain.value = 0;
     water.connect(hp); hp.connect(wlp); wlp.connect(waterGain); waterGain.connect(amb); water.start();
     // Glesa klockklanger
@@ -337,7 +462,7 @@ const AUDIO = (() => {
         tone({ f, a: 0.02, r: 2.6, g: 0.018, send: 0.9 });
         tone({ f: f * 2.01, a: 0.02, r: 1.6, g: 0.006, send: 0.9 });
       }
-      setTimeout(chime, 4000 + Math.random() * 7000);
+      setTimeout(chime, 9000 + Math.random() * 12000);
     };
     setTimeout(chime, 3000);
   }
@@ -350,7 +475,15 @@ const AUDIO = (() => {
       if (master) master.gain.setTargetAtTime(muted ? 0 : 0.85, ctx.currentTime, 0.05);
       return muted;
     },
-    water(v) { if (waterGain) waterGain.gain.setTargetAtTime(v * 0.07, ctx.currentTime, 0.4); },
+    water(v) { if (waterGain) waterGain.gain.setTargetAtTime(v * 0.022, ctx.currentTime, 0.4); },
+    get musicOn() { return musicOn; },
+    toggleMusic() {
+      musicOn = !musicOn;
+      if (musicGain) { musicGain.gain.cancelScheduledValues(ctx.currentTime); musicGain.gain.setTargetAtTime(musicOn ? 1 : 0, ctx.currentTime, 0.4); }
+      return musicOn;
+    },
+    setIntensity(v) { targetIntensity = v; },
+    debug() { return { ctx, master, musicGain, waterGain }; },
     step(onWater) {
       if (onWater) {
         noise({ dur: 0.12, f: 2400 + Math.random() * 800, q: 0.8, g: 0.09, send: 0.15 });
@@ -1620,6 +1753,7 @@ const INPUT = (() => {
     if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { if (!e.repeat) GAME.onInteractKey(e.code); e.preventDefault(); }
     if (e.code === 'KeyR' && !e.repeat) GAME.restart();
     if (e.code === 'KeyM' && !e.repeat) UI.toggleMute();
+    if (e.code === 'KeyN' && !e.repeat) UI.toggleMusic();
   });
   window.addEventListener('keyup', (e) => { if (MAP[e.code]) keys.delete(MAP[e.code]); });
   window.addEventListener('blur', () => keys.clear());
@@ -1661,7 +1795,7 @@ const UI = (() => {
     hud: $('hud'), levelName: $('level-name'), runeIcons: $('rune-icons'), runeCount: $('rune-count'), hint: $('hint'),
     prompt: $('prompt'), promptText: $('prompt-text'), promptKey: $('prompt-key'), toast: $('toast'),
     start: $('screen-start'), win: $('screen-win'), winSub: $('win-sub'), winTitle: $('win-title'), winStats: $('win-stats'),
-    btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnNext: $('btn-next'), btnMute: $('btn-mute'), btnRestart: $('btn-restart'),
+    btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnNext: $('btn-next'), btnMute: $('btn-mute'), btnMusic: $('btn-music'), btnRestart: $('btn-restart'),
     fade: $('fade'), loading: $('loading'),
   };
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -1669,14 +1803,16 @@ const UI = (() => {
   let toastTimer = 0;
   el.hint.innerHTML = touch
     ? '<b>Tryck</b> för att gå · <b>tryck på en pelare</b> för att tända den · <b>↺</b> börja om'
-    : '<b>WASD</b>/pilar: gå · <b>klick</b>: gå hit · <b>E</b>/<b>Space</b>: tänd/skjut · <b>R</b>: börja om · <b>M</b>: ljud';
+    : '<b>WASD</b>/pilar: gå · <b>klick</b>: gå hit · <b>E</b>/<b>Space</b>: tänd/skjut · <b>R</b>: börja om · <b>M</b>: ljud · <b>N</b>: musik';
   el.btnMute.addEventListener('click', () => toggleMute());
+  el.btnMusic.addEventListener('click', () => toggleMusic());
+  function toggleMusic() { AUDIO.init(); const on = AUDIO.toggleMusic(); el.btnMusic.style.opacity = on ? 1 : 0.45; el.btnMusic.setAttribute('aria-pressed', String(on)); }
   el.btnRestart.addEventListener('click', () => GAME.restart());
   el.prompt.addEventListener('pointerdown', (e) => { e.stopPropagation(); GAME.interact(); });
   function toggleMute() { AUDIO.init(); const m = AUDIO.toggleMute(); el.btnMute.textContent = m ? '×' : '♪'; el.btnMute.style.opacity = m ? 0.6 : 1; }
 
   return {
-    el, touch, toggleMute,
+    el, touch, toggleMute, toggleMusic,
     setLevel(i, total, name) {
       el.levelName.textContent = `Bana ${i + 1} · ${name}`;
       el.runeIcons.innerHTML = '';
@@ -1732,6 +1868,7 @@ const GAME = {
     this.litCount = 0; this.levelTime = 0; this.steps = 0; this.focus = null; this.bridgeShown = false; this.timers = [];
     EMBERS.length = 0;
     UI.setLevel(i, WORLD.pillars.length, WORLD.level.name);
+    AUDIO.setIntensity(0);
     camTarget.copy(PLAYER.pos);
     try { localStorage.setItem(CONFIG.saveKey, String(i)); } catch (e) { /* privat läge */ }
   },
@@ -1801,6 +1938,7 @@ const GAME = {
     PARTICLES.emit(new THREE.Vector3(pl.c, 2.5, pl.r), { n: 40, color: 0xffa040, speed: 1.8, up: 1.6, life: 1.2, size: 9, gravity: -1 });
     PARTICLES.emit(new THREE.Vector3(pl.c, 1.2, pl.r), { n: 20, color: 0xffd080, speed: 0.6, up: 0.5, life: 1.4, size: 6, spread: 0.6, gravity: 0.2 });
     UI.setRunes(this.litCount, WORLD.pillars.length);
+    AUDIO.setIntensity(Math.min(0.85, this.litCount / WORLD.pillars.length));
     if (this.litCount === WORLD.pillars.length) {
       this.after(0.9, () => this.openPortal());
     } else {
@@ -1813,6 +1951,7 @@ const GAME = {
     if (!P || P.opening) return;
     P.opening = true;
     AUDIO.portal();
+    AUDIO.setIntensity(1);
     UI.toast('Portalen har vaknat', 'Gå in i ljuset för att fortsätta', 4000);
     this.focus = { pos: new THREE.Vector3(P.c, 0, P.r), until: this.time + 2.6 };
     PARTICLES.emit(new THREE.Vector3(P.c, 1.4, P.r), { n: 60, color: 0x6ff5d6, speed: 2.2, up: 1, life: 1.6, size: 9, gravity: -0.3 });
@@ -2126,7 +2265,7 @@ window.__lyktBooted = true;
 loop();
 
 // Litet felsöknings-API för automatiska tester
-window.__lykt = { GAME, WORLD, PLAYER, INPUT, CONFIG, camera, renderer, THREE, step(n, dt = 1 / 30) { for (let i = 0; i < n; i++) tick(dt); } };
+window.__lykt = { AUDIO, GAME, WORLD, PLAYER, INPUT, CONFIG, camera, renderer, THREE, step(n, dt = 1 / 30) { for (let i = 0; i < n; i++) tick(dt); } };
 </script>
 </body>
 </html>
